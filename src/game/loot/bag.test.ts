@@ -11,7 +11,7 @@ describe("resolveBagExit", () => {
 			resolveBagExit({
 				bagIds: bag,
 				keepIds: ["a", "zzz"],
-				inCamp: false,
+				keepsAll: false,
 				inventoryUsed: 0,
 			}),
 		).toEqual({ ok: true, keep: ["a"] });
@@ -22,7 +22,7 @@ describe("resolveBagExit", () => {
 			resolveBagExit({
 				bagIds: bag,
 				keepIds: ["a", "b", "c", "d"],
-				inCamp: false,
+				keepsAll: false,
 				inventoryUsed: 0,
 			}),
 		).toEqual({
@@ -33,7 +33,7 @@ describe("resolveBagExit", () => {
 			resolveBagExit({
 				bagIds: bag,
 				keepIds: bag,
-				inCamp: true,
+				keepsAll: true,
 				inventoryUsed: 0,
 			}),
 		).toEqual({ ok: true, keep: bag });
@@ -43,7 +43,7 @@ describe("resolveBagExit", () => {
 		const result = resolveBagExit({
 			bagIds: bag,
 			keepIds: ["a"],
-			inCamp: true,
+			keepsAll: true,
 			inventoryUsed: INVENTORY_MAX_SLOTS,
 		});
 		expect(result).toEqual({

@@ -18,10 +18,12 @@ export function useCombatMutations({
 	const cache = useWorldCache(characterId);
 	const { keys } = cache;
 
+	const killScope = { id: `kills-${characterId}` };
+
 	const recordKill = useSessionedMutation(
 		useMutation(
 			trpc.combat.recordKill.mutationOptions({
-				scope: { id: `record-kill-${characterId}` },
+				scope: killScope,
 				onSuccess: ({ character, drops }) => {
 					cache.patchCharacter(character);
 					const bag = cache.zoneBag();
@@ -81,22 +83,11 @@ export function useCombatMutations({
 		).mutateAsync,
 	);
 
-	const consumeIncense = useSessionedMutation(
+	const spendCampKit = useSessionedMutation(
 		useMutation(
-			trpc.combat.consumeEtherealIncense.mutationOptions({
-				onMutate: async () => {
-					const rollback = await cache.snapshot([keys.character]);
-					const character = cache.character();
-					if (character && character.etherealIncense > 0) {
-						cache.patchCharacter({
-							etherealIncense: character.etherealIncense - 1,
-						});
-					}
-					return { rollback };
-				},
-				onError: rollbackOnError,
-				onSuccess: ({ etherealIncense }) =>
-					cache.patchCharacter({ etherealIncense }),
+			trpc.combat.spendCampKit.mutationOptions({
+				scope: killScope,
+				onSuccess: (rested) => cache.patchCharacter(rested),
 			}),
 		).mutateAsync,
 	);
@@ -104,16 +95,12 @@ export function useCombatMutations({
 	const enterCamp = useSessionedMutation(
 		useMutation(
 			trpc.combat.enterCamp.mutationOptions({
+				scope: killScope,
 				onSuccess: (_result, { thresholdIndex }) =>
-					cache.patchCharacter({ inCamp: true, lastCampIndex: thresholdIndex }),
-			}),
-		).mutateAsync,
-	);
-
-	const enterCampViaIncense = useSessionedMutation(
-		useMutation(
-			trpc.combat.enterCampViaIncense.mutationOptions({
-				onSuccess: () => cache.patchCharacter({ inCamp: true }),
+					cache.patchCharacter({
+						atSafeZone: true,
+						lastCampIndex: thresholdIndex,
+					}),
 			}),
 		).mutateAsync,
 	);
@@ -121,7 +108,8 @@ export function useCombatMutations({
 	const exitCamp = useSessionedMutation(
 		useMutation(
 			trpc.combat.exitCamp.mutationOptions({
-				onSuccess: () => cache.patchCharacter({ inCamp: false }),
+				onSuccess: () =>
+					cache.patchCharacter({ inCamp: false, atSafeZone: false }),
 			}),
 		).mutateAsync,
 	);
@@ -130,9 +118,8 @@ export function useCombatMutations({
 		recordKill,
 		syncHp,
 		consumePotion,
-		consumeIncense,
+		spendCampKit,
 		enterCamp,
-		enterCampViaIncense,
 		exitCamp,
 	};
 }

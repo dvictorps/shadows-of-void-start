@@ -35,6 +35,7 @@ export function WorldModals({
 	rubys,
 	potions,
 	teleportStones,
+	campKits,
 	onVendorBuy,
 	onVendorSellMany,
 	onStashDeposit,
@@ -64,6 +65,7 @@ export function WorldModals({
 	rubys: number | null;
 	potions: number;
 	teleportStones: number;
+	campKits: number;
 	onVendorBuy: (productId: VendorProductId, quantity: number) => Promise<void>;
 	onVendorSellMany: (itemIds: number[]) => Promise<void>;
 	onStashDeposit: (
@@ -114,6 +116,7 @@ export function WorldModals({
 				rubys={rubys ?? 0}
 				potions={potions}
 				teleportStones={teleportStones}
+				campKits={campKits}
 				inventoryItems={inventory}
 				onBuy={onVendorBuy}
 				onSellMany={onVendorSellMany}

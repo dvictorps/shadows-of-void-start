@@ -3,9 +3,13 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SkillId } from "#/game/skills/data";
+
 import { makeEnemy, makeStats } from "./combat-test-fixtures";
 import { useBarrier } from "./useBarrier";
 import { useCombatTick } from "./useCombatTick";
+
+const NO_AUTO: ReadonlySet<SkillId> = new Set();
 
 type TickParams = Parameters<typeof useCombatTick>[0];
 type CombatTickDeps = NonNullable<TickParams["deps"]>;
@@ -81,6 +85,8 @@ describe("useCombatTick — same-tick player swing + thorns reflect", () => {
 				isEngaged: true,
 				enemies: [latestEnemy],
 				targetSlot: null,
+
+				autoCast: NO_AUTO,
 				stats,
 				initialHp: 100,
 				potions: 0,
@@ -130,6 +136,8 @@ function renderRegenHook({
 			isEngaged: false,
 			enemies: [],
 			targetSlot: null,
+
+			autoCast: NO_AUTO,
 			stats,
 			initialHp,
 			potions: 0,

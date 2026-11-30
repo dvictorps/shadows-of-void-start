@@ -11,8 +11,6 @@ export interface BossNodeConfig {
 	};
 }
 
-export type CampSource = "baked" | "incense";
-
 export type NodeKind = "city" | "combat" | "boss";
 
 export type WorldViewMode = "map" | "city" | "combat";

@@ -66,13 +66,8 @@ function makeServer() {
 			.mockResolvedValue({ potionDropped: false }),
 		syncHp: vi.fn<CombatServer["syncHp"]>().mockResolvedValue({}),
 		consumePotion: vi.fn<CombatServer["consumePotion"]>().mockResolvedValue({}),
-		consumeIncense: vi
-			.fn<CombatServer["consumeIncense"]>()
-			.mockResolvedValue({}),
+		spendCampKit: vi.fn<CombatServer["spendCampKit"]>().mockResolvedValue({}),
 		enterCamp: vi.fn<CombatServer["enterCamp"]>().mockResolvedValue({}),
-		enterCampViaIncense: vi
-			.fn<CombatServer["enterCampViaIncense"]>()
-			.mockResolvedValue({}),
 		exitCamp: vi.fn<CombatServer["exitCamp"]>().mockResolvedValue({}),
 	};
 }
@@ -94,7 +89,6 @@ function setup(overrides: Partial<Props> = {}) {
 		stats: oneShotStats(),
 		initialHp: MAX_LIFE,
 		potions: 0,
-		incense: 1,
 		monsterPool: POOL,
 		zoneLevel: 1,
 		encounterPlan: PLAN,
@@ -104,6 +98,7 @@ function setup(overrides: Partial<Props> = {}) {
 		serverCampThresholdsMs: [],
 		active: true,
 		onPlayerDeath,
+		onSafeZoneRefused: vi.fn<Props["onSafeZoneRefused"]>(),
 		...overrides,
 	};
 	const hook = renderHook((p: Props) => useHarness(p), {
@@ -255,7 +250,6 @@ describe("useCombatLoop — camps", () => {
 		const { result, server } = setup({ serverCampThresholdsMs: [300] });
 		advance(800);
 		expect(result.current.state).toBe("acampamento");
-		expect(result.current.campSource).toBe("baked");
 		expect(server.enterCamp).toHaveBeenCalledExactlyOnceWith({
 			characterId: 7,
 			thresholdIndex: 0,
@@ -277,63 +271,66 @@ describe("useCombatLoop — camps", () => {
 	});
 });
 
-describe("useCombatLoop — Incenso Etéreo", () => {
-	it("camps at once while searching", () => {
-		const { result, server } = setup();
-		act(() => result.current.triggerIncense());
+describe("useCombatLoop — Safe Zone", () => {
+	it("camping spends a kit and restores everything, without leaving", async () => {
+		const { result, server } = setup({
+			serverCampThresholdsMs: [300],
+			initialHp: 10,
+		});
+		advance(800);
 		expect(result.current.state).toBe("acampamento");
-		expect(result.current.campSource).toBe("incense");
-		expect(server.consumeIncense).toHaveBeenCalledExactlyOnceWith({
+		expect(result.current.phase).toBe("exploration");
+		await act(() => result.current.campOut());
+		expect(server.spendCampKit).toHaveBeenCalledExactlyOnceWith({
 			characterId: 7,
 		});
-		expect(server.enterCampViaIncense).toHaveBeenCalledExactlyOnceWith({
-			characterId: 7,
-		});
+		expect(result.current.playerHp).toBe(MAX_LIFE);
+		expect(result.current.state).toBe("acampamento");
 	});
 
-	it("queues during a normal fight and camps after the victory pause", async () => {
+	it("restores nothing when the server refuses the kit", async () => {
+		const { result, server } = setup({
+			serverCampThresholdsMs: [300],
+			initialHp: 10,
+		});
+		server.spendCampKit.mockRejectedValue(new Error("no kit"));
+		advance(800);
+		await act(async () => {
+			await expect(result.current.campOut()).rejects.toThrow("no kit");
+		});
+		expect(result.current.playerHp).toBe(10);
+	});
+
+	it("reports a Safe Zone the server refused", async () => {
+		const onSafeZoneRefused = vi.fn<Props["onSafeZoneRefused"]>();
+		const { server } = setup({
+			serverCampThresholdsMs: [300],
+			onSafeZoneRefused,
+		});
+		server.enterCamp.mockRejectedValue(new Error("too early"));
+		advance(800);
+		await flushServer();
+		expect(onSafeZoneRefused).toHaveBeenCalledOnce();
+	});
+
+	it("can't camp anywhere else", async () => {
 		const { result, server } = setup();
-		advance(SPAWN_GAP_MS);
-		expect(result.current.state).toBe("engaged");
+		await act(() => result.current.campOut());
+		expect(server.spendCampKit).not.toHaveBeenCalled();
+	});
 
-		act(() => result.current.triggerIncense());
-		expect(result.current.state).toBe("engaged");
-		expect(server.consumeIncense).toHaveBeenCalledOnce();
-		expect(server.enterCampViaIncense).not.toHaveBeenCalled();
-
-		advance(STEP_MS);
+	it("waits before the boss, once the last gauntlet rare is dead", async () => {
+		const { result, server } = setup({ bossNode: BOSS_NODE });
+		advance(GAUNTLET_SPAWN_MS + RARE_INTRO_MS + STEP_MS);
 		await flushServer();
 		advance(VICTORY_DELAY_MS);
 		expect(result.current.state).toBe("acampamento");
-		expect(result.current.campSource).toBe("incense");
-		expect(server.enterCampViaIncense).toHaveBeenCalledOnce();
-	});
-
-	it("does nothing without incense", () => {
-		const { result, server } = setup({ incense: 0 });
-		act(() => result.current.triggerIncense());
-		expect(result.current.state).toBe("searching");
-		expect(server.consumeIncense).not.toHaveBeenCalled();
-	});
-
-	it("is blocked during a rare intro", () => {
-		const { result, server } = setup({ encounterPlan: SHORT_BUDGET_PLAN });
-		advance(SPAWN_GAP_MS);
-		expect(result.current.state).toBe("rare_intro");
-		act(() => result.current.triggerIncense());
-		expect(result.current.state).toBe("rare_intro");
-		expect(server.consumeIncense).not.toHaveBeenCalled();
-	});
-
-	it("is blocked during the rare fight itself", () => {
-		const { result, server } = setup({
-			encounterPlan: SHORT_BUDGET_PLAN,
-			stats: makeStats({ maxLife: MAX_LIFE }),
+		expect(server.enterCamp).toHaveBeenCalledExactlyOnceWith({
+			characterId: 7,
+			thresholdIndex: 0,
 		});
-		advance(EXIT_MS + RARE_INTRO_MS);
-		expect(result.current.state).toBe("engaged");
-		act(() => result.current.triggerIncense());
-		expect(server.consumeIncense).not.toHaveBeenCalled();
+		advance(GAUNTLET_SPAWN_MS * 2);
+		expect(result.current.enemy).toBeNull();
 	});
 });
 
@@ -348,6 +345,7 @@ describe("useCombatLoop — boss node", () => {
 		expect(result.current.state).toBe("victory");
 		await flushServer();
 		advance(VICTORY_DELAY_MS);
+		act(() => result.current.dismissCamp());
 		expect(result.current.state).toBe("searching");
 
 		advance(GAUNTLET_SPAWN_MS);
@@ -364,7 +362,9 @@ describe("useCombatLoop — boss node", () => {
 		const { result, server } = setup({ bossNode: BOSS_NODE });
 		advance(GAUNTLET_SPAWN_MS + RARE_INTRO_MS + STEP_MS);
 		await flushServer();
-		advance(VICTORY_DELAY_MS + GAUNTLET_SPAWN_MS + BOSS_INTRO_MS + STEP_MS);
+		advance(VICTORY_DELAY_MS);
+		act(() => result.current.dismissCamp());
+		advance(GAUNTLET_SPAWN_MS + BOSS_INTRO_MS + STEP_MS);
 		expect(server.recordKill).toHaveBeenLastCalledWith(
 			expect.objectContaining({ monsterRarity: "unique" }),
 		);
@@ -436,22 +436,6 @@ describe("useCombatLoop — a new zone visit (startVisit)", () => {
 		expect(result.current.calmariaElapsedMs).toBe(0);
 	});
 
-	it("drops a queued incense on re-entry", async () => {
-		const { result, props, server, enterZone, leaveZone } = setup({
-			stats: makeStats({ maxLife: MAX_LIFE }),
-		});
-		advance(SPAWN_GAP_MS);
-		act(() => result.current.triggerIncense());
-
-		leaveZone();
-		enterZone({ ...props, stats: oneShotStats() });
-		advance(SPAWN_GAP_MS + STEP_MS);
-		await flushServer();
-		advance(VICTORY_DELAY_MS);
-		expect(result.current.state).toBe("searching");
-		expect(server.enterCampViaIncense).not.toHaveBeenCalled();
-	});
-
 	it("a miniboss kill left during the victory pause doesn't hold the next visit's bar", async () => {
 		const { result, props, enterZone, leaveZone } = setup({
 			encounterPlan: SHORT_BUDGET_PLAN,
@@ -486,6 +470,7 @@ describe("useCombatLoop — a new zone visit (startVisit)", () => {
 			await flushServer();
 			advance(VICTORY_DELAY_MS);
 		}
+		act(() => result.current.dismissCamp());
 		advance(GAUNTLET_SPAWN_MS);
 		expect(result.current.enemy?.rarity).toBe("unique");
 	});
@@ -544,16 +529,18 @@ describe("useCombatLoop — pausing and resuming the same visit", () => {
 		expect(result.current.enemy?.rarity).toBe("rare");
 		advance(RARE_INTRO_MS + STEP_MS);
 		await flushServer();
-		advance(VICTORY_DELAY_MS + GAUNTLET_SPAWN_MS);
+		advance(VICTORY_DELAY_MS);
+		act(() => result.current.dismissCamp());
+		advance(GAUNTLET_SPAWN_MS);
 		expect(result.current.enemy?.rarity).toBe("unique");
 	});
 });
 
 describe("useCombatLoop — groups", () => {
-	const pair: Props["rollGroup"] = (member) => [member, member];
+	const PAIRS: ZoneEncounterPlan = { ...PLAN, pairChance: 1 };
 
 	it("ends the fight only when the whole group is dead, crediting each kill", async () => {
-		const { result, server } = setup({ rollGroup: pair });
+		const { result, server } = setup({ encounterPlan: PAIRS });
 		advance(SPAWN_GAP_MS);
 		expect(result.current.enemies.map((e) => e.slot)).toEqual([0, 1]);
 
@@ -578,13 +565,12 @@ describe("useCombatLoop — groups", () => {
 	});
 
 	it("lets the player choose a living target, and drops the choice with the fight", async () => {
-		const { result } = setup({ rollGroup: pair });
+		const { result } = setup({ encounterPlan: PAIRS });
 		advance(SPAWN_GAP_MS);
-		expect(result.current.enemy?.slot).toBe(0);
+		expect(result.current.targetSlot).toBe(0);
 
 		act(() => result.current.selectTarget(1));
 		expect(result.current.targetSlot).toBe(1);
-		expect(result.current.enemy?.slot).toBe(1);
 
 		advance(STEP_MS);
 		act(() => result.current.selectTarget(1));
@@ -597,16 +583,30 @@ describe("useCombatLoop — groups", () => {
 		expect(result.current.enemy).toBeNull();
 	});
 
-	it("opens a queued incense camp after the whole group", async () => {
-		const { result, server } = setup({ rollGroup: pair });
-		advance(SPAWN_GAP_MS);
-		act(() => result.current.triggerIncense());
-		advance(STEP_MS);
-		expect(result.current.state).toBe("engaged");
-		advance(STEP_MS);
-		await flushServer();
-		advance(VICTORY_DELAY_MS);
-		expect(result.current.state).toBe("acampamento");
-		expect(server.enterCampViaIncense).toHaveBeenCalledOnce();
+	describe("a miniboss with a companion", () => {
+		const COMPANION: ZoneEncounterPlan = {
+			...SHORT_BUDGET_PLAN,
+			minibossCompanionChance: 1,
+		};
+
+		it("credits the miniboss when it dies, and ends the zone with the companion", async () => {
+			const { result, server } = setup({ encounterPlan: COMPANION });
+			advance(EXIT_MS);
+			expect(result.current.enemies.map((e) => e.rarity)).toEqual([
+				"rare",
+				"normal",
+			]);
+			advance(RARE_INTRO_MS + STEP_MS);
+			expect(result.current.state).toBe("engaged");
+			const credited = () =>
+				server.recordKill.mock.calls.map(([kill]) => kill.monsterRarity);
+			expect(credited()).toEqual(["rare"]);
+
+			advance(STEP_MS);
+			expect(credited()).toEqual(["rare", "normal"]);
+			await flushServer();
+			advance(VICTORY_DELAY_MS);
+			expect(result.current.state).toBe("miniboss_victory");
+		});
 	});
 });

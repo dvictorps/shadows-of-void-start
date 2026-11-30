@@ -5,6 +5,7 @@ import {
 	DEFAULT_WEAPON_CRIT_CHANCE,
 	type GeneratedItem,
 } from "#/game/items/types";
+import { CASTER_WEAPON, isCasterWeapon } from "#/game/skills/data";
 import { m } from "#/paraglide/messages";
 
 export type StatRow = {
@@ -78,14 +79,23 @@ export function attackWeaponRows(item: GeneratedItem): StatRow[] {
 
 export function spellWeaponRows(item: GeneratedItem): StatRow[] {
 	if (!isSpellWeapon(item)) return [];
-	const { minDamage, maxDamage, criticalChance } = item.baseStats;
+	const { criticalChance } = item.baseStats;
+	const { weaponType } = item;
 	const rows: StatRow[] = [];
-	if (minDamage != null && maxDamage != null) {
-		rows.push({
-			label: m.tooltip_spell_damage(),
-			value: `${minDamage}-${maxDamage}`,
-			modified: false,
-		});
+	if (weaponType && isCasterWeapon(weaponType)) {
+		const { spellPower, castSpeed } = CASTER_WEAPON[weaponType];
+		rows.push(
+			{
+				label: m.tooltip_spell_power(),
+				value: `${Math.round(spellPower * 100)}%`,
+				modified: false,
+			},
+			{
+				label: m.tooltip_casts_per_second(),
+				value: castSpeed.toFixed(2),
+				modified: false,
+			},
+		);
 	}
 	if (criticalChance != null) {
 		rows.push({

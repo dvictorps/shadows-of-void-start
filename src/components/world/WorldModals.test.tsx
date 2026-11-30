@@ -124,6 +124,7 @@ function setup(open: ModalKey | null, data: Data = {}) {
 					rubys={1000}
 					potions={0}
 					teleportStones={0}
+					campKits={0}
 					{...data}
 				/>
 				<Toaster />

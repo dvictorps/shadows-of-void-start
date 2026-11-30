@@ -143,9 +143,9 @@ Then in `pnpm dev`:
 4. The tooltip on hover shows the boss's stat sheet (resistances, damage breakdown), not an affix list.
 5. Boss kill awards multi-item drops; the modal offers "continue farming" (restarts the gauntlet) or "retreat" (100% bag).
 
-## Gotcha: incense is banned in boss nodes
+## Gotcha: one Safe Zone, before the boss
 
-The incense button (`consumeEtherealIncense`) is greyed out inside any `kind: "boss"` node — server-side too. Per CONTEXT.md → Incenso Etéreo. No code change needed when adding a new boss; the gate keys off `node.kind`, not the boss id.
+A boss node has a single Safe Zone, after its last gauntlet rare (`resolveCampEntry` checks `gauntletKills`). Camping works; the stone keeps only 30% there. Per CONTEXT.md → Safe Zone. No code needed per boss.
 
 ## Gotcha: gauntlet rare drops use the standard miniboss table
 

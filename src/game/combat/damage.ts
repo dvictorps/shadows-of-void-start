@@ -1,5 +1,6 @@
 import { defaultRng, randInt, type Rng } from "../../lib/rng";
 import type { MonsterElementDamage } from "../monsters/types";
+import { pathIncrease } from "../stats/path-increase";
 import type { ComputedCharacterStats, SwingProfile } from "../stats/types";
 import {
 	BASE_CRIT_MULTIPLIER,
@@ -85,6 +86,8 @@ interface PlayerSwingArgs {
 	swing: SwingProfile;
 	stats: ComputedCharacterStats;
 	defender: DefenderProfile;
+	multiplier?: number;
+	alwaysCrit?: boolean;
 	rng?: Rng;
 }
 
@@ -92,6 +95,8 @@ export function rollPlayerSwing({
 	swing,
 	stats,
 	defender,
+	multiplier = 1,
+	alwaysCrit = false,
 	rng = defaultRng,
 }: PlayerSwingArgs): RolledSwing {
 	const isAttack = stats.path === "attack";
@@ -125,7 +130,7 @@ export function rollPlayerSwing({
 	const rolled = (element: string) => elementRolls.get(element) ?? 0;
 
 	const inc = stats.increased;
-	const pathSpecific = isAttack ? inc.melee : isSpell ? inc.spell : 0;
+	const pathSpecific = pathIncrease(stats, swing);
 	const physIncreased = inc.physical + pathSpecific;
 	const elementBonus = (perElement: number) =>
 		perElement +
@@ -155,10 +160,10 @@ export function rollPlayerSwing({
 		CRIT_CHANCE_FLOOR,
 		CRIT_CHANCE_CAP,
 	);
-	const isCrit = rng.unit() * 100 < finalCrit;
-	const critMult = isCrit
-		? 1 + (BASE_CRIT_MULTIPLIER + stats.bonusCritMultiplier) / 100
-		: 1;
+	const isCrit = rng.unit() * 100 < finalCrit || alwaysCrit;
+	const critMult =
+		multiplier *
+		(isCrit ? 1 + (BASE_CRIT_MULTIPLIER + stats.bonusCritMultiplier) / 100 : 1);
 
 	const physFinal = applyArmor(phys * critMult, defender.armor);
 	const coldFinal = applyResistance(cold * critMult, defender.resistances.cold);

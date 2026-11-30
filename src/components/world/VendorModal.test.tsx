@@ -47,6 +47,7 @@ function setup(overrides: Setup = {}) {
 		rubys: 1000,
 		potions: 0,
 		teleportStones: 0,
+		campKits: 0,
 		inventoryItems: [],
 		onBuy,
 		onSellMany,

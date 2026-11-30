@@ -12,7 +12,7 @@ import type { BossId } from "#/game/bosses/types";
 import type { CharacterClassId } from "#/game/classes/types";
 import { STASH_MODES } from "#/game/inventory/stash-mode";
 import type { GeneratedItem } from "#/game/items/types";
-import { EQUIPPED_SLOTS, SELECTABLE_ELEMENTS } from "#/game/stats/types";
+import { EQUIPPED_SLOTS } from "#/game/stats/types";
 
 import { user } from "./auth-schema";
 
@@ -63,7 +63,7 @@ export const characters = sqliteTable(
 		hpCurrent: real().notNull(),
 		barrierCurrent: real().notNull().default(0),
 		potions: integer().notNull().default(0),
-		etherealIncense: integer().notNull().default(0),
+		campKits: integer().notNull().default(0),
 		rubys: integer().notNull().default(0),
 		teleportStones: integer().notNull().default(0),
 		windCrystals: integer().notNull().default(0),
@@ -79,6 +79,7 @@ export const characters = sqliteTable(
 		campThresholdsMs: text({ mode: "json" }).$type<number[]>(),
 		zoneBudgetMs: integer(),
 		inCamp: integer({ mode: "boolean" }).notNull().default(false),
+		atSafeZone: integer({ mode: "boolean" }).notNull().default(false),
 		lastCampIndex: integer(),
 
 		currentLocation: text().notNull().default("city"),
@@ -99,9 +100,6 @@ export const characters = sqliteTable(
 			.notNull()
 			.$defaultFn(() => ({})),
 		totalBossKills: integer().notNull().default(0),
-
-		selectedElement: text({ enum: SELECTABLE_ELEMENTS }),
-		lastElementSwitchAt: integer(),
 
 		activeSessionToken: text(),
 		activeSessionAt: integer(),

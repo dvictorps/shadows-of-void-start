@@ -3,7 +3,7 @@ import {
 	motion,
 	type useAnimationControls,
 } from "framer-motion";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { portalTarget, useGameStage } from "#/components/game-stage/context";
@@ -12,6 +12,17 @@ import type { DamageEvent, Enemy } from "#/hooks/useCombatLoop";
 
 import HitFx from "../HitFx";
 import MonsterTooltip from "../MonsterTooltip";
+import { isStagedEnemy } from "./reveal";
+
+const SHOWN = { opacity: 1, scale: 1, y: 0, filter: "blur(0px)" };
+const ENTRANCE = {
+	staged: { opacity: 0, scale: 1.2, y: 0, filter: "blur(0px)" },
+	plain: { opacity: 0, scale: 1, y: 8, filter: "blur(4px)" },
+};
+const DEFEATED = {
+	staged: { opacity: 0, scale: 1, y: 0, filter: "blur(0px)" },
+	plain: { opacity: 0, scale: 1, y: 8, filter: "blur(4px)" },
+};
 
 type Controls = ReturnType<typeof useAnimationControls>;
 
@@ -19,28 +30,39 @@ export default function EnemySprite({
 	enemy,
 	displayName,
 	bossConfig,
+	defeated,
 	enemyControls,
 	redFlashControls,
 	lastSwingHit,
+	children,
 }: {
 	enemy: Enemy;
 	displayName: string;
 	bossConfig: BossConfig | null;
+	defeated: boolean;
 	enemyControls: Controls;
 	redFlashControls: Controls;
 	lastSwingHit: DamageEvent | null;
+	children?: ReactNode;
 }) {
 	const [hoveredSprite, setHoveredSprite] = useState<HTMLDivElement | null>(
 		null,
 	);
+	const staged = isStagedEnemy(enemy);
 	return (
-		<div
-			className="group relative"
+		<motion.div
+			className="group relative w-full max-w-64"
+			initial={ENTRANCE[staged ? "staged" : "plain"]}
+			animate={defeated ? DEFEATED[staged ? "staged" : "plain"] : SHOWN}
+			transition={{
+				duration: defeated ? 0.5 : staged ? 0.7 : 0.4,
+				ease: defeated ? "easeIn" : "easeOut",
+			}}
 			onMouseEnter={(e) => setHoveredSprite(e.currentTarget)}
 			onMouseLeave={() => setHoveredSprite(null)}
 		>
 			<motion.div
-				className={`relative h-64 w-64 ${enemy.rarity === "unique" ? "scale-150" : ""}`}
+				className={`relative aspect-square w-full ${enemy.rarity === "unique" ? "scale-150" : ""}`}
 				animate={enemyControls}
 			>
 				<img
@@ -76,6 +98,7 @@ export default function EnemySprite({
 					/>
 				)}
 			</AnimatePresence>
+			{children}
 			{enemy.rarity !== "normal" && hoveredSprite && (
 				<SpriteTooltipPortal
 					sprite={hoveredSprite}
@@ -83,7 +106,7 @@ export default function EnemySprite({
 					bossConfig={bossConfig}
 				/>
 			)}
-		</div>
+		</motion.div>
 	);
 }
 

@@ -121,7 +121,7 @@ export const DEFENSE_MODIFIERS = {
 		displayFormat: "+{value} Maximum Mana",
 		isGlobalStat: true,
 		tags: ["mana"],
-		tiers: createStandardTiers(12, 22, 100, 130),
+		tiers: createStandardTiers(5, 10, 40, 55),
 	},
 
 	healthRegenFlat: {
@@ -144,7 +144,7 @@ export const DEFENSE_MODIFIERS = {
 		displayFormat: "+{value} Mana Regeneration per second",
 		isGlobalStat: true,
 		tags: ["mana"],
-		tiers: createStandardTiers(1, 2, 6, 10),
+		tiers: createStandardTiers(1, 1, 2, 3),
 	},
 
 	lifeGainOnHitFlat: {
@@ -169,7 +169,7 @@ export const DEFENSE_MODIFIERS = {
 		isGlobalStat: true,
 		tags: ["mana"],
 		weight: 1200,
-		tiers: createStandardTiers(1, 2, 8, 14),
+		tiers: createStandardTiers(1, 1, 2, 3),
 	},
 	lifeOnKillFlat: {
 		id: "lifeOnKillFlat",
@@ -193,7 +193,7 @@ export const DEFENSE_MODIFIERS = {
 		isGlobalStat: true,
 		tags: ["mana"],
 		weight: 1500,
-		tiers: createStandardTiers(2, 3, 12, 20),
+		tiers: createStandardTiers(2, 3, 6, 9),
 	},
 
 	thornsDamageFlat: {

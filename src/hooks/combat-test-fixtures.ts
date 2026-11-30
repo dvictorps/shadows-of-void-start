@@ -84,6 +84,8 @@ export function makeStats(
 		path: "attack",
 		tickRate: 20,
 		swings: [swing],
+		skills: [],
+		spellLevels: { fire: 0, cold: 0, lightning: 0 },
 		increased: {
 			physical: 0,
 			cold: 0,

@@ -19,6 +19,7 @@ export const PLAYBOOK_CLASS_EXAMPLE: CharacterClassDefinition = {
 	baseStats: {
 		hp: 80,
 		barrier: 10,
+		mana: { base: 80, perLevel: 1.5 },
 		attributes: { strength: 8, dexterity: 4, intelligence: 8 },
 	},
 };

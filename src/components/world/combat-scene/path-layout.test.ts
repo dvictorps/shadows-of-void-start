@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { seededRng } from "#/lib/rng";
 
 import {
-	cellIndexAt,
 	type PathCell,
 	type PathLayout,
 	pointAt,
@@ -82,13 +81,6 @@ describe("positions along the path", () => {
 			{ x: 1, y: 1 },
 		],
 	};
-
-	it("maps a fraction of the route to its nearest tile", () => {
-		expect(cellIndexAt(layout, 0)).toBe(0);
-		expect(cellIndexAt(layout, 0.4)).toBe(1);
-		expect(cellIndexAt(layout, 1)).toBe(2);
-		expect(cellIndexAt(layout, 2)).toBe(2);
-	});
 
 	it("interpolates the walker between tiles", () => {
 		expect(pointAt(layout, 0.25)).toEqual({ x: 0, y: 0.5 });

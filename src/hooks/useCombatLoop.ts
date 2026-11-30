@@ -1,7 +1,7 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { bossIntroStageMsFor, findBoss, getBossConfig } from "#/game/bosses";
-import type { CombatPhase } from "#/game/combat/constants";
+import { type CombatPhase, VICTORY_DELAY_MS } from "#/game/combat/constants";
 import {
 	type EnemyGroup,
 	hasRarity,
@@ -31,11 +31,12 @@ import {
 	scaleMonsterStats,
 } from "#/game/monsters";
 import type { ComputedCharacterStats } from "#/game/stats/types";
-import type { BossNodeConfig, CampSource } from "#/game/world";
+import type { BossNodeConfig } from "#/game/world";
 import type { ZoneEncounterPlan } from "#/game/world/encounter-schedule";
-import { pickRandom, randomUnit } from "#/lib/rng";
+import { chance, pickRandom, randomUnit } from "#/lib/rng";
 import { playKillSfx, playSfx } from "#/lib/sfx";
 
+import { useAutoCast } from "./useAutoCast";
 import type { BarrierApi } from "./useBarrier";
 import type { CombatMutations } from "./useCombatMutations";
 import { useCombatTick, type Vitals } from "./useCombatTick";
@@ -44,14 +45,7 @@ import { useDelay } from "./useDelay";
 import { useEncounterSchedule } from "./useEncounterSchedule";
 import { useStageCascade } from "./useStageCascade";
 
-export type {
-	BossIntroStage,
-	CampSource,
-	CombatPhase,
-	DamageEvent,
-	Enemy,
-	RareIntroStage,
-};
+export type { BossIntroStage, CombatPhase, DamageEvent, Enemy, RareIntroStage };
 
 type ArgsOf<Name extends keyof CombatMutations> = Parameters<
 	CombatMutations[Name]
@@ -65,9 +59,8 @@ export interface CombatServer {
 	}>;
 	syncHp: (args: ArgsOf<"syncHp">) => Promise<object>;
 	consumePotion: (args: ArgsOf<"consumePotion">) => Promise<object>;
-	consumeIncense: (args: ArgsOf<"consumeIncense">) => Promise<object>;
+	spendCampKit: (args: ArgsOf<"spendCampKit">) => Promise<object>;
 	enterCamp: (args: ArgsOf<"enterCamp">) => Promise<object>;
-	enterCampViaIncense: (args: ArgsOf<"enterCampViaIncense">) => Promise<object>;
 	exitCamp: (args: ArgsOf<"exitCamp">) => Promise<object>;
 }
 
@@ -78,7 +71,6 @@ type Params = {
 	initialHp: number;
 	barrierApi: BarrierApi;
 	potions: number;
-	incense: number;
 	monsterPool: readonly MonsterId[];
 	zoneLevel: number;
 	encounterPlan: ZoneEncounterPlan;
@@ -88,15 +80,8 @@ type Params = {
 	serverCampThresholdsMs: readonly number[];
 	active: boolean;
 	onPlayerDeath: () => void;
-	rollGroup?: GroupRoll;
+	onSafeZoneRefused: () => void;
 };
-
-export type GroupMember = { monsterId: MonsterId; rarity: MonsterRarity };
-type GroupRoll = (member: GroupMember) => readonly GroupMember[];
-
-const ALONE: GroupRoll = (member) => [member];
-
-const VICTORY_DELAY_MS = 800;
 
 function bossProgressFor(bossNode: BossNodeConfig | null | undefined) {
 	return {
@@ -116,7 +101,6 @@ export function useCombatLoop({
 	initialHp,
 	barrierApi,
 	potions,
-	incense,
 	monsterPool,
 	zoneLevel,
 	encounterPlan,
@@ -126,7 +110,7 @@ export function useCombatLoop({
 	serverCampThresholdsMs,
 	active,
 	onPlayerDeath,
-	rollGroup = ALONE,
+	onSafeZoneRefused,
 }: Params) {
 	const [state, setState] = useState<CombatState>("searching");
 	const [rareIntroStage, setRareIntroStage] = useState<RareIntroStage>(null);
@@ -139,12 +123,12 @@ export function useCombatLoop({
 	const [gauntletFightIndex, setGauntletFightIndex] = useState<number | null>(
 		() => bossProgressFor(bossNode).gauntletFightIndex,
 	);
-	const pendingIncenseRef = useRef(false);
 	const [lastKill, setLastKill] = useState<{
 		xp: number;
 		potion: boolean;
 	} | null>(null);
 	const { events, push: pushEvent } = useDamageEvents();
+	const { autoCast, toggleAutoCast } = useAutoCast();
 
 	const lastKillWasMinibossRef = useRef(false);
 
@@ -159,9 +143,8 @@ export function useCombatLoop({
 		recordKill,
 		syncHp,
 		consumePotion: consumePotionMutation,
-		consumeIncense,
+		spendCampKit,
 		enterCamp,
-		enterCampViaIncense,
 		exitCamp: exitCampMutation,
 	} = server;
 
@@ -170,8 +153,6 @@ export function useCombatLoop({
 	const {
 		resetForMiniboss,
 		startVisit: startScheduleVisit,
-		isAmbushPackActive,
-		startIncenseCamp,
 		calmariaElapsedMs,
 		...schedule
 	} = useEncounterSchedule({
@@ -183,26 +164,24 @@ export function useCombatLoop({
 		serverCampThresholdsMs,
 		isSearching: state === "searching" && (!bossNode || warmupActive),
 		postMinibossPauseRef: lastKillWasMinibossRef,
-		onCampTriggered: (thresholdIndex) => {
-			if (bossNode) return;
-			stateRef.current = "acampamento";
-			setState("acampamento");
-			enterCamp({ characterId, thresholdIndex }).catch(() => {});
-		},
-		onEncounter: (monsterId, rarity) => {
+		onCampTriggered: (thresholdIndex) => arriveAtSafeZone(thresholdIndex),
+		onEncounter: (group) =>
 			engageGroup(
-				rollGroup({ monsterId, rarity }).flatMap(
+				group.flatMap(
 					(member) => spawnMonster(member.monsterId, member.rarity) ?? [],
 				),
-			);
-		},
+			),
 		onExitReached: () => {
 			if (bossNode) {
 				setWarmupDone(true);
 				return;
 			}
-			const e = spawnMob(monsterPool, "rare");
-			if (e) engageGroup([e]);
+			const miniboss = spawnMob(monsterPool, "rare");
+			if (!miniboss) return;
+			const companion = chance(encounterPlan.minibossCompanionChance ?? 0)
+				? spawnMob(monsterPool, "normal")
+				: null;
+			engageGroup(companion ? [miniboss, companion] : [miniboss]);
 		},
 	});
 
@@ -257,15 +236,8 @@ export function useCombatLoop({
 		[bossNode, resetForMiniboss],
 	);
 
-	const resolveKill = useCallback(
+	const sendKill = useCallback(
 		(killed: Enemy) => {
-			const xpGained = killed.scaled.xpReward;
-			setLastKill((prev) => ({
-				xp: (prev?.xp ?? 0) + xpGained,
-				potion: prev?.potion ?? false,
-			}));
-			playKillSfx(killed);
-			if (isCleared(enemiesRef.current)) finishFight(enemiesRef.current);
 			const vitals = vitalsForKillRef.current();
 			void (async () => {
 				try {
@@ -289,7 +261,21 @@ export function useCombatLoop({
 				}
 			})();
 		},
-		[characterId, recordKill, finishFight, barrierApi],
+		[characterId, recordKill, barrierApi],
+	);
+
+	const resolveKill = useCallback(
+		(killed: Enemy) => {
+			const xpGained = killed.scaled.xpReward;
+			setLastKill((prev) => ({
+				xp: (prev?.xp ?? 0) + xpGained,
+				potion: prev?.potion ?? false,
+			}));
+			playKillSfx(killed);
+			if (isCleared(enemiesRef.current)) finishFight(enemiesRef.current);
+			sendKill(killed);
+		},
+		[finishFight, sendKill],
 	);
 
 	const {
@@ -298,12 +284,17 @@ export function useCombatLoop({
 		restoreToFull,
 		vitalsForKill,
 		forgetSyncedVitals,
+		mana,
+		cooldowns,
+		castSkill,
+		refillMana,
 		startVisit: startTickVisit,
 	} = useCombatTick({
 		active,
 		isEngaged: state === "engaged",
 		enemies,
 		targetSlot,
+		autoCast,
 		stats,
 		initialHp,
 		potions,
@@ -316,14 +307,16 @@ export function useCombatLoop({
 		consumePotion,
 	});
 	useLayoutEffect(() => {
-		restoreToFullRef.current = restoreToFull;
+		restoreToFullRef.current = (maxHp) => {
+			restoreToFull(maxHp);
+			refillMana();
+		};
 		vitalsForKillRef.current = vitalsForKill;
 		forgetSyncedVitalsRef.current = forgetSyncedVitals;
 	});
 
 	const startVisit = useCallback(
 		(nextBossNode: BossNodeConfig | null) => {
-			pendingIncenseRef.current = false;
 			lastKillWasMinibossRef.current = false;
 			commitGroup([]);
 			setLastKill(null);
@@ -347,38 +340,12 @@ export function useCombatLoop({
 		exitCampMutation({ characterId }).catch(() => {});
 	}, [characterId, exitCampMutation]);
 
-	const triggerIncense = useCallback(() => {
-		if (incense <= 0) return;
-		const s = stateRef.current;
-		if (
-			s === "rare_intro" ||
-			s === "boss_intro" ||
-			s === "acampamento" ||
-			s === "miniboss_victory"
-		)
-			return;
-		if (s === "engaged" && hasRarity(enemiesRef.current, "rare", "unique"))
-			return;
-		if (isAmbushPackActive()) return;
-
-		consumeIncense({ characterId }).catch(() => {});
-
-		if (s === "engaged") {
-			pendingIncenseRef.current = true;
-			return;
-		}
-		startIncenseCamp();
-		stateRef.current = "acampamento";
-		setState("acampamento");
-		enterCampViaIncense({ characterId }).catch(() => {});
-	}, [
-		characterId,
-		consumeIncense,
-		enterCampViaIncense,
-		incense,
-		isAmbushPackActive,
-		startIncenseCamp,
-	]);
+	const campOut = useCallback(async () => {
+		if (stateRef.current !== "acampamento") return;
+		await spendCampKit({ characterId });
+		restoreToFullRef.current();
+		barrierApi.restoreToFull();
+	}, [barrierApi, characterId, spendCampKit]);
 
 	function spawnMob(
 		pool: readonly MonsterId[],
@@ -410,6 +377,12 @@ export function useCombatLoop({
 				epithet: randomUnit(),
 			},
 		};
+	}
+
+	function arriveAtSafeZone(thresholdIndex: number) {
+		stateRef.current = "acampamento";
+		setState("acampamento");
+		enterCamp({ characterId, thresholdIndex }).catch(onSafeZoneRefused);
 	}
 
 	function engageGroup(group: EnemyGroup) {
@@ -492,22 +465,19 @@ export function useCombatLoop({
 			hasRarity(defeated, "rare")
 		) {
 			const nextIndex = gauntletFightIndex + 1;
-			setGauntletFightIndex(
-				nextIndex > bossNode.gauntlet.fights ? null : nextIndex,
-			);
-			setState("searching");
+			if (nextIndex <= bossNode.gauntlet.fights) {
+				setGauntletFightIndex(nextIndex);
+				setState("searching");
+				return;
+			}
+			setGauntletFightIndex(null);
+			arriveAtSafeZone(0);
 			return;
 		}
 		if (lastKillWasMinibossRef.current) {
 			lastKillWasMinibossRef.current = false;
 			stateRef.current = "miniboss_victory";
 			setState("miniboss_victory");
-		} else if (pendingIncenseRef.current) {
-			pendingIncenseRef.current = false;
-			startIncenseCamp();
-			stateRef.current = "acampamento";
-			setState("acampamento");
-			enterCampViaIncense({ characterId }).catch(() => {});
 		} else {
 			setState("searching");
 		}
@@ -529,20 +499,22 @@ export function useCombatLoop({
 		enemies,
 		targetSlot: target?.slot ?? null,
 		selectTarget,
-		enemy: (state === "engaged" ? target : null) ?? headlinerOf(enemies),
+		enemy: headlinerOf(enemies),
+		mana,
+		cooldowns,
+		castSkill,
+		autoCast,
+		toggleAutoCast,
 		playerHp,
 		potions,
-		incense,
-		campSource: schedule.campSource,
 		ambushActive: schedule.ambushActive,
 		route: schedule.route,
 		routeSeed: schedule.routeSeed,
 		nextStopIndex: schedule.nextStopIndex,
-		incenseCampsMs: schedule.incenseCampsMs,
 		events,
 		lastKill,
 		drinkPotion,
-		triggerIncense,
+		campOut,
 		calmariaElapsedMs,
 		dismissMinibossModal,
 		startVisit,

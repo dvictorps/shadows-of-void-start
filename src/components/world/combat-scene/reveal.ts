@@ -23,7 +23,7 @@ export function isStagedEnemy(enemy: Enemy | null): boolean {
 	return enemy?.rarity === "rare" || enemy?.rarity === "unique";
 }
 
-function isVictory(state: CombatSceneState): boolean {
+export function isVictory(state: CombatSceneState): boolean {
 	return state === "victory" || state === "miniboss_victory";
 }
 
@@ -53,11 +53,8 @@ export function hpBarVisible({
 
 export type ArenaView = "path" | "fight" | "camp";
 
-export function arenaView(
-	state: CombatSceneState,
-	ambushActive: boolean,
-): ArenaView {
+export function arenaView(state: CombatSceneState): ArenaView {
 	if (state === "acampamento") return "camp";
-	if (state === "searching" && !ambushActive) return "path";
+	if (state === "searching") return "path";
 	return "fight";
 }

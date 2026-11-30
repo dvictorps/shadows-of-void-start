@@ -104,7 +104,10 @@ export function useWorldMutations({
 					return { rollback };
 				},
 				onError: rollbackOnError,
-				onSuccess: ({ items }) => addToInventory(items),
+				onSuccess: ({ items, arrival }) => {
+					addToInventory(items);
+					if (arrival) cache.patchCharacter(arrival);
+				},
 			}),
 		).mutateAsync,
 	);
@@ -246,14 +249,6 @@ export function useWorldMutations({
 					cache.patchCharacter({ ...CLEARED_VISIT, ...written });
 					cache.setZoneBag([]);
 				},
-			}),
-		).mutateAsync,
-	);
-
-	const switchElement = useSessionedMutation(
-		useMutation(
-			trpc.combat.switchElement.mutationOptions({
-				onSuccess: (attunement) => cache.patchCharacter(attunement),
 			}),
 		).mutateAsync,
 	);
@@ -412,7 +407,6 @@ export function useWorldMutations({
 		vendorBuy,
 		teleportStone,
 		vendorSellMany,
-		switchElement,
 		depositToStash,
 		withdrawFromStash,
 		reorderStash,

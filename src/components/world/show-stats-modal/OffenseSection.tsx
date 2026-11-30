@@ -1,4 +1,5 @@
 import { elementName } from "#/game/combat/element-name";
+import { isCasterWeapon } from "#/game/skills/data";
 import {
 	effectiveCritChance,
 	isAttackDualWielding,
@@ -101,7 +102,11 @@ function SwingDamage({ swing, label }: { swing: SwingProfile; label: string }) {
 				{label}
 			</div>
 			<Row
-				label={elementName("physical")}
+				label={
+					isCasterWeapon(swing.weaponType)
+						? m.element_arcane()
+						: elementName("physical")
+				}
 				value={`${swing.physicalDamage.min} – ${swing.physicalDamage.max}`}
 			/>
 			{swing.elementalDamage.map((e) => (

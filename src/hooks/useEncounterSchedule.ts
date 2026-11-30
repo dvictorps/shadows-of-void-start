@@ -5,7 +5,6 @@ import {
 	type MonsterRarity,
 	rollMonsterRarity,
 } from "#/game/monsters";
-import type { CampSource } from "#/game/world";
 import {
 	rollAmbushRarity,
 	type ZoneEncounterPlan,
@@ -23,6 +22,8 @@ const CALMARIA_TICK_MS = 100;
 
 const rollRouteSeed = () => randInt(0, 2 ** 31 - 1);
 
+export type GroupMember = { monsterId: MonsterId; rarity: MonsterRarity };
+
 type Params = {
 	active: boolean;
 	encounterPlan: ZoneEncounterPlan;
@@ -33,20 +34,9 @@ type Params = {
 	isSearching: boolean;
 	postMinibossPauseRef: React.RefObject<boolean>;
 	onCampTriggered: (campIndex: number) => void;
-	onEncounter: (monsterId: MonsterId, rarity: MonsterRarity) => void;
+	onEncounter: (group: readonly GroupMember[]) => void;
 	onExitReached: () => void;
 };
-
-function packContinues(stops: readonly RouteStop[], index: number) {
-	const current = stops[index];
-	const next = stops[index + 1];
-	return (
-		current?.kind === "encounter" &&
-		current.pack !== null &&
-		next?.kind === "encounter" &&
-		next.pack === current.pack
-	);
-}
 
 export function useEncounterSchedule({
 	active,
@@ -91,10 +81,7 @@ export function useEncounterSchedule({
 	const calmariaElapsedMsRef = useRef(0);
 	const [nextStopIndex, setNextStopIndex] = useState(0);
 	const nextStopIndexRef = useRef(0);
-	const [ambushActive, setAmbushActive] = useState(false);
-	const ambushActiveRef = useRef(false);
-	const [campSource, setCampSource] = useState<CampSource>("baked");
-	const [incenseCampsMs, setIncenseCampsMs] = useState<readonly number[]>([]);
+	const [lastStopWasAmbush, setLastStopWasAmbush] = useState(false);
 
 	const moveTo = useCallback((elapsedMs: number, stopIndex: number) => {
 		calmariaElapsedMsRef.current = elapsedMs;
@@ -103,27 +90,21 @@ export function useEncounterSchedule({
 		setNextStopIndex(stopIndex);
 	}, []);
 
-	const setAmbush = useCallback((value: boolean) => {
-		ambushActiveRef.current = value;
-		setAmbushActive(value);
-	}, []);
-
 	const resetForMiniboss = useCallback(() => {
 		moveTo(0, 0);
-		setAmbush(false);
-		setIncenseCampsMs([]);
+		setLastStopWasAmbush(false);
 		setRouteSeed(rollRouteSeed());
-	}, [moveTo, setAmbush]);
+	}, [moveTo]);
 
 	const startVisit = useCallback(() => {
 		resetForMiniboss();
-		setCampSource("baked");
 		setStaleVisitId(visitIdRef.current);
 	}, [resetForMiniboss]);
 
-	const arrive = (stop: RouteStop, index: number) => {
+	const arrive = (stop: RouteStop) => {
+		const isAmbush = stop.kind === "encounter" && stop.ambush;
+		setLastStopWasAmbush(isAmbush);
 		if (stop.kind === "camp") {
-			setCampSource("baked");
 			onCampTriggered(stop.campIndex);
 			return;
 		}
@@ -131,13 +112,13 @@ export function useEncounterSchedule({
 			onExitReached();
 			return;
 		}
-		const ambushPlan = encounterPlan.ambushes;
-		const rarity =
-			stop.pack !== null && ambushPlan
-				? rollAmbushRarity(ambushPlan.magicChance)
-				: rollMonsterRarity();
-		setAmbush(packContinues(routeRef.current.stops, index));
-		onEncounter(stop.monsterId, rarity);
+		const magicChance = encounterPlan.ambushes?.magicChance ?? 0;
+		onEncounter(
+			stop.monsters.map((monsterId) => ({
+				monsterId,
+				rarity: isAmbush ? rollAmbushRarity(magicChance) : rollMonsterRarity(),
+			})),
+		);
 	};
 
 	useTicker(active && isSearching && routeReady, CALMARIA_TICK_MS, () => {
@@ -151,34 +132,16 @@ export function useEncounterSchedule({
 			return;
 		}
 		moveTo(Math.max(calmariaElapsedMsRef.current, stop.atMs), index + 1);
-		arrive(stop, index);
+		arrive(stop);
 	});
-
-	const isAmbushPackActive = useCallback(() => ambushActiveRef.current, []);
-
-	const startIncenseCamp = useCallback(() => {
-		const { stops } = routeRef.current;
-		let index = nextStopIndexRef.current;
-		while (ambushActiveRef.current && packContinues(stops, index - 1)) {
-			index += 1;
-		}
-		moveTo(calmariaElapsedMsRef.current, index);
-		setAmbush(false);
-		setCampSource("incense");
-		setIncenseCampsMs((prev) => [...prev, calmariaElapsedMsRef.current]);
-	}, [moveTo, setAmbush]);
 
 	return {
 		route: routeReady ? route : null,
 		routeSeed,
 		nextStopIndex,
-		incenseCampsMs,
 		calmariaElapsedMs,
-		campSource,
-		ambushActive,
-		isAmbushPackActive,
+		ambushActive: lastStopWasAmbush && !isSearching,
 		resetForMiniboss,
 		startVisit,
-		startIncenseCamp,
 	};
 }

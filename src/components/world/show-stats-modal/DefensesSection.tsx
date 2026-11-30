@@ -33,6 +33,11 @@ export function DefensesSection({
 					value={`${Math.round(currentBarrier)} / ${Math.round(stats.maxBarrier)}`}
 				/>
 			)}
+			<Row label={m.stats_mana()} value={stats.maxMana} />
+			<Row
+				label={m.stats_mana_regen()}
+				value={`${stats.manaRegen.toFixed(1)} /s`}
+			/>
 			<Row
 				label={m.stats_armor()}
 				value={

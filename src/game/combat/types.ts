@@ -17,8 +17,8 @@ export type CombatState =
 	| "acampamento";
 
 export function derivePhase(state: CombatState): CombatPhase {
-	if (state === "searching") return "exploration";
-	if (state === "acampamento" || state === "miniboss_victory") return "camp";
+	if (state === "searching" || state === "acampamento") return "exploration";
+	if (state === "miniboss_victory") return "camp";
 	return "combat";
 }
 
@@ -49,4 +49,5 @@ export type Enemy = {
 	mods: readonly MonsterModId[];
 	scaled: ScaledMonsterStats;
 	nameSeed: RareNameSeed;
+	staggered?: boolean;
 };

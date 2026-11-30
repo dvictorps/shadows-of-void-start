@@ -1,6 +1,6 @@
 # 0011 — Skills come from the weapon, and spells carry their own damage
 
-**Status**: Accepted, not shipped yet (the order of the steps is in [group-combat-and-skills.md](../plans/group-combat-and-skills.md))
+**Status**: Accepted
 **Date**: 2026-11-30
 
 ## Context

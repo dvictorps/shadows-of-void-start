@@ -7,6 +7,7 @@ export interface CharacterAttributes {
 export interface CharacterBaseStats {
 	hp: number;
 	barrier: number;
+	mana: { base: number; perLevel: number };
 	attributes: CharacterAttributes;
 }
 

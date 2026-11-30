@@ -29,6 +29,20 @@
       "when": 1794938218547,
       "tag": "0003_goofy_spot",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796080435708,
+      "tag": "0004_drop_attunement_and_incense",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796080439376,
+      "tag": "0005_safe_zones",
+      "breakpoints": true
     }
   ]
 }

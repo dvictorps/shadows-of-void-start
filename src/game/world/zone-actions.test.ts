@@ -5,6 +5,7 @@ import {
 	resolveCampEntry,
 	resolveTeleport,
 	resolveZoneEntry,
+	stoneKeepsAll,
 } from "./zone-actions";
 
 const inForest = {
@@ -37,7 +38,8 @@ describe("resolveCampEntry", () => {
 		currentLocation: "forest_starter",
 		zoneStartedAt: 10_000,
 		campThresholdsMs: [5_000],
-		inCamp: false,
+		atSafeZone: false,
+		gauntletKills: 0,
 		lastCampIndex: null,
 	};
 
@@ -55,6 +57,34 @@ describe("resolveCampEntry", () => {
 			ok: false,
 			error: "Invalid camp threshold",
 		});
+	});
+
+	it("opens the lair's Safe Zone only after the whole gauntlet", () => {
+		const lair = { ...state, currentLocation: "covil_gralfor" };
+		expect(resolveCampEntry({ ...lair, gauntletKills: 2 }, 0, 0).ok).toBe(
+			false,
+		);
+		expect(resolveCampEntry({ ...lair, gauntletKills: 3 }, 0, 0)).toEqual({
+			ok: true,
+			alreadyInCamp: false,
+		});
+	});
+});
+
+describe("stoneKeepsAll", () => {
+	const at = {
+		atSafeZone: true,
+		currentLocation: "pantano",
+		teleportStones: 1,
+	};
+
+	it("needs a Safe Zone, a stone, and not the lair", () => {
+		expect(stoneKeepsAll(at)).toBe(true);
+		expect(stoneKeepsAll({ ...at, atSafeZone: false })).toBe(false);
+		expect(stoneKeepsAll({ ...at, teleportStones: 0 })).toBe(false);
+		expect(stoneKeepsAll({ ...at, currentLocation: "covil_gralfor" })).toBe(
+			false,
+		);
 	});
 });
 

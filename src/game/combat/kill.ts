@@ -45,6 +45,7 @@ export function resolveZoneProgress(params: {
 	zoneKind: NodeKind | undefined;
 	prevZoneKills: number;
 	prevInCamp: boolean;
+	companionsCanSpawn: boolean;
 }): ZoneProgressDecision {
 	if (params.grantsCampTier) {
 		return {
@@ -53,9 +54,11 @@ export function resolveZoneProgress(params: {
 			resetCampSchedule: params.zoneKind === "combat",
 		};
 	}
+	const maybeCompanion =
+		params.companionsCanSpawn && params.prevZoneKills === 0;
 	return {
 		currentZoneKills: params.prevZoneKills + 1,
-		inCamp: params.prevInCamp ? false : undefined,
+		inCamp: params.prevInCamp && !maybeCompanion ? false : undefined,
 		resetCampSchedule: false,
 	};
 }

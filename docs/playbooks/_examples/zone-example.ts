@@ -21,11 +21,12 @@ export const PLAYBOOK_ZONE_EXAMPLE: WorldNode = {
 	encounterPlan: {
 		calmariaBudgetSeconds: 40,
 		gapBetweenSpawns: { min: 1.5, max: 3 },
+		pairChance: 0.3,
+		minibossCompanionChance: 0.25,
 		campFractions: [0.5],
 		ambushes: {
 			fractions: [0.72],
 			packSize: { min: 3, max: 4 },
-			gapWithinPackMs: 800,
 			magicChance: 0.5,
 		},
 	},

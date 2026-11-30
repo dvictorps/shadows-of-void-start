@@ -1,6 +1,6 @@
 import { findClassDefinition } from "../classes/data";
 import { computeCharacterStats } from "./compute";
-import type { EquippedItem, SelectableElement } from "./types";
+import type { EquippedItem } from "./types";
 
 export interface StatCache {
 	cachedMaxLife: number;
@@ -12,7 +12,6 @@ export interface StatCache {
 export interface StatCacheSource {
 	classId: string;
 	level: number;
-	selectedElement: SelectableElement | null;
 }
 
 export function computeStatCache(
@@ -23,7 +22,6 @@ export function computeStatCache(
 		classDef: findClassDefinition(character.classId),
 		level: character.level,
 		equippedItems,
-		selectedElement: character.selectedElement ?? undefined,
 	});
 	return {
 		cachedMaxLife: stats.maxLife,

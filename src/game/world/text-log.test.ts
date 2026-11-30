@@ -33,8 +33,8 @@ describe("resolveTextLog", () => {
 	});
 
 	it("shows the hovered consumable's hint in combat, above low HP", () => {
-		expect(log({ consumableHover: "incense", playerHp: 1 })).toEqual({
-			message: m.incense_hint(),
+		expect(log({ consumableHover: "teleport", playerHp: 1 })).toEqual({
+			message: m.consumable_desc_teleport(),
 			tone: "info",
 		});
 	});

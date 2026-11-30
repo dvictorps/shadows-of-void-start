@@ -72,7 +72,7 @@ export default function StatusCard({
 				</div>
 
 				<div className="flex items-center gap-3">
-					<XpBar xp={vitals.xp} xpNeeded={vitals.xpNeeded} size="md" />
+					<XpBar xp={vitals.xp} xpNeeded={vitals.xpNeeded} />
 					<ConsumableSlot
 						label={m.potion_use_aria()}
 						count={vitals.potions}

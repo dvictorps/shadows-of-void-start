@@ -18,18 +18,21 @@ export default function BuyTab({
 	rubys,
 	potions,
 	teleportStones,
+	campKits,
 	pendingBuys,
 	onBuy,
 }: {
 	rubys: number;
 	potions: number;
 	teleportStones: number;
+	campKits: number;
 	pendingBuys: ReadonlySet<VendorProductId>;
 	onBuy: OnBuy;
 }) {
 	const counts = {
 		potions,
 		teleportStones,
+		campKits,
 	} satisfies Record<VendorCounterField, number>;
 	return (
 		<div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
@@ -158,5 +161,7 @@ function productLabel(id: VendorProductId): string {
 			return m.vendor_product_potion();
 		case "teleport_stone":
 			return m.vendor_product_teleport_stone();
+		case "camp_kit":
+			return m.vendor_product_camp_kit();
 	}
 }

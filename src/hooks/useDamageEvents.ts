@@ -1,4 +1,5 @@
 import type { WeaponType } from "#/game/items/types/base";
+import type { SkillId } from "#/game/skills/data";
 
 import { useExpiringList } from "./useExpiringList";
 
@@ -13,6 +14,7 @@ export type DamageEvent = {
 	isThorns?: boolean;
 	isHealing?: boolean;
 	weaponType?: WeaponType;
+	skillId?: SkillId;
 };
 
 const EVENT_LIFETIME_MS = 900;

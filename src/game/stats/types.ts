@@ -1,5 +1,6 @@
 import type { CharacterClassDefinition } from "../classes/types";
 import type { GeneratedItem } from "../items/types";
+import type { SkillProfile, SpellLevels } from "../skills/profile";
 
 export const EQUIPPED_SLOTS = [
 	"weapon",
@@ -37,11 +38,9 @@ export interface StatEngineInput {
 	classDef: CharacterClassDefinition | null;
 	level: number;
 	equippedItems: EquippedItem[];
-	selectedElement?: SelectableElement;
 }
 
-export const SELECTABLE_ELEMENTS = ["fire", "cold", "lightning"] as const;
-export type SelectableElement = (typeof SELECTABLE_ELEMENTS)[number];
+export type SelectableElement = "fire" | "cold" | "lightning";
 
 export const ELEMENTS = ["cold", "fire", "lightning", "void"] as const;
 export type Element = (typeof ELEMENTS)[number];
@@ -93,6 +92,8 @@ export interface ComputedCharacterStats {
 	path: CombatPath;
 	tickRate: number;
 	swings: SwingProfile[];
+	skills: SkillProfile[];
+	spellLevels: SpellLevels;
 
 	increased: IncreasedPools;
 	bonusCritMultiplier: number;

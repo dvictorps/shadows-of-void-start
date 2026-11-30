@@ -1,22 +1,19 @@
 import { AnimatePresence } from "framer-motion";
-import { Sparkles } from "lucide-react";
-import { type ReactNode, useMemo } from "react";
+import { useMemo } from "react";
 
-import type { SelectableElement } from "#/game/stats/types";
+import type { SkillId } from "#/game/skills/data";
 import type { DamageEvent } from "#/hooks/useCombatLoop";
 import { m } from "#/paraglide/messages";
 
 import { ConsumableSlot } from "../ConsumableSlot";
-import ElementSelector from "../ElementSelector";
 import HealthGlobe from "../HealthGlobe";
-import { XpBar } from "../XpBar";
 import FloatingDamage from "./FloatingDamage";
+import ManaGlobe from "./ManaGlobe";
+import type { SkillView } from "./skill-view";
+import SkillBar from "./SkillBar";
+import XpStrip from "./XpStrip";
 
-export type ConsumableKey =
-	| "potion"
-	| "teleport"
-	| "incense"
-	| `element_${SelectableElement}`;
+export type ConsumableKey = "potion" | "teleport";
 
 type HoverReporter = (key: ConsumableKey | null) => void;
 
@@ -35,14 +32,13 @@ export type CombatBottomHudProps = {
 	teleportStones: number;
 	canUseTeleportStone: boolean;
 	onUseTeleportStone: () => void;
-	incense: number;
-	canUseIncense: boolean;
-	onUseIncense: () => void;
 	onConsumableHover?: HoverReporter;
-	classId?: string;
-	selectedElement?: SelectableElement;
-	onSwitchElement?: (element: SelectableElement) => void;
-	lastElementSwitchAt?: number;
+	mana: number;
+	maxMana: number;
+	skills: readonly SkillView[];
+	basicSpell: string | null;
+	onCastSkill: (id: SkillId) => void;
+	onToggleAutoCast: (id: SkillId) => void;
 };
 
 export default function CombatBottomHud({
@@ -60,14 +56,13 @@ export default function CombatBottomHud({
 	teleportStones,
 	canUseTeleportStone,
 	onUseTeleportStone,
-	incense,
-	canUseIncense,
-	onUseIncense,
 	onConsumableHover,
-	classId,
-	selectedElement,
-	onSwitchElement,
-	lastElementSwitchAt,
+	mana,
+	maxMana,
+	skills,
+	basicSpell,
+	onCastSkill,
+	onToggleAutoCast,
 }: CombatBottomHudProps) {
 	const playerEvents = useMemo(
 		() => events.filter((e) => e.target === "player"),
@@ -82,7 +77,7 @@ export default function CombatBottomHud({
 		onHover(hovered ? key : null);
 
 	return (
-		<div className="relative flex items-center gap-4 border-t border-white/15 bg-black/60 p-4">
+		<div className="relative flex h-44 items-center justify-between gap-6 border-t border-white/15 bg-black/60 px-6 pb-3">
 			<div className="relative">
 				<HealthGlobe
 					hp={playerHp}
@@ -102,54 +97,37 @@ export default function CombatBottomHud({
 				</div>
 			</div>
 
-			{classId === "mage" && selectedElement && onSwitchElement && (
-				<ElementSelector
-					selected={selectedElement}
-					onSwitch={onSwitchElement}
-					onHover={onHover}
-					lastSwitchAt={lastElementSwitchAt}
-				/>
-			)}
+			<SkillBar
+				skills={skills}
+				basicSpell={basicSpell}
+				onCast={onCastSkill}
+				onToggleAuto={onToggleAutoCast}
+			/>
 
-			<XpBar xp={xp} xpNeeded={xpNeeded} size="hud" />
+			<ManaGlobe mana={mana} max={maxMana} />
 
-			<SlotCell>
-				<ConsumableSlot
-					label={m.teleport_use_aria()}
-					count={teleportStones}
-					disabled={!canUseTeleportStone}
-					onUse={onUseTeleportStone}
-					onHover={hoverAs("teleport")}
-					art="/assets/sprites/ui/pedraTeleporte.png"
-				/>
-			</SlotCell>
-
-			<SlotCell>
-				<ConsumableSlot
-					label={m.incense_use_aria()}
-					count={incense}
-					disabled={!canUseIncense}
-					onUse={onUseIncense}
-					onHover={hoverAs("incense")}
-				>
-					<Sparkles className="pointer-events-none size-10 text-purple-300/80" />
-				</ConsumableSlot>
-			</SlotCell>
-
-			<SlotCell>
+			<div className="absolute right-6 bottom-full z-10 flex w-36 flex-col items-center gap-3 pb-4">
 				<ConsumableSlot
 					label={m.potion_use_aria()}
 					count={potions}
 					disabled={!canUsePotion}
 					onUse={onUsePotion}
 					onHover={hoverAs("potion")}
+					size="md"
 					art="/assets/sprites/ui/pocaoCura.png"
 				/>
-			</SlotCell>
+				<ConsumableSlot
+					label={m.teleport_use_aria()}
+					count={teleportStones}
+					disabled={!canUseTeleportStone}
+					onUse={onUseTeleportStone}
+					onHover={hoverAs("teleport")}
+					size="md"
+					art="/assets/sprites/ui/pedraTeleporte.png"
+				/>
+			</div>
+
+			<XpStrip xp={xp} xpNeeded={xpNeeded} />
 		</div>
 	);
-}
-
-function SlotCell({ children }: { children: ReactNode }) {
-	return <div className="flex flex-col items-center gap-1">{children}</div>;
 }

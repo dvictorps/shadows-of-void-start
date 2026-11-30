@@ -1,6 +1,7 @@
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { POTION_REFILL_FLOOR } from "#/game/combat/constants";
 import {
 	createInventorySlotAllocator,
 	INVENTORY_MAX_SLOTS,
@@ -15,6 +16,7 @@ import {
 } from "#/game/loot/bag";
 import { computeStatCache } from "#/game/stats/cache";
 import { EQUIPPED_SLOTS } from "#/game/stats/types";
+import { resolveTeleport, stoneKeepsAll } from "#/game/world/zone-actions";
 import { SERVER_ERRORS } from "#/lib/server-errors";
 
 import { characters, items, STASH_MODES } from "../../db/schema";
@@ -34,21 +36,46 @@ import {
 	removeFromBag,
 } from "../../zone-bag";
 import { fail } from "../errors";
-import { authedProcedure, characterSessionProcedure, router } from "../init";
+import {
+	authedProcedure,
+	characterSessionProcedure,
+	router,
+	type SessionCharacter,
+} from "../init";
 
 const itemId = z.number().int().positive();
 const bagIds = z.array(z.string().min(1));
 const equippedSlot = z.enum(EQUIPPED_SLOTS);
 const characterIdInput = z.object({ characterId: z.number().int().positive() });
 
+function stoneArrival(character: SessionCharacter) {
+	const jump = resolveTeleport(character, "city", Date.now());
+	if (!jump.ok) fail(jump.error);
+	return {
+		teleportStones: character.teleportStones - 1,
+		travelDestination: "city",
+		travelStartedAt: jump.startedAt,
+		travelArrivesAt: jump.arrivesAt,
+		hpCurrent: character.cachedMaxLife,
+		barrierCurrent: character.cachedMaxBarrier,
+		potions: Math.max(character.potions, POTION_REFILL_FLOOR),
+	};
+}
+
 export const itemsRouter = router({
 	exitZone: characterSessionProcedure
-		.input(z.object({ keepIds: bagIds }))
+		.input(z.object({ keepIds: bagIds, withStone: z.boolean().optional() }))
 		.mutation(async ({ ctx, input }) => {
-			const { id: characterId, currentZoneSession: zoneSession } =
-				ctx.character;
-			if (!zoneSession) return { kept: 0, discarded: 0, items: [] };
+			const { character } = ctx;
+			const { id: characterId, currentZoneSession: zoneSession } = character;
+			if (!zoneSession) {
+				if (input.withStone) fail(SERVER_ERRORS.notInZone);
+				return { kept: 0, discarded: 0, items: [], arrival: null };
+			}
 
+			const paidWithStone =
+				input.withStone === true && stoneKeepsAll(character);
+			if (input.withStone && !paidWithStone) fail(SERVER_ERRORS.notAtSafeZone);
 			const [bag, inventory] = await Promise.all([
 				loadBagIds(ctx.db, characterId),
 				loadInventorySlots(ctx.db, characterId),
@@ -56,11 +83,12 @@ export const itemsRouter = router({
 			const decision = resolveBagExit({
 				bagIds: bag,
 				keepIds: input.keepIds,
-				inCamp: ctx.character.inCamp,
+				keepsAll: character.inCamp || paidWithStone,
 				inventoryUsed: inventory.length,
 			});
 			if (!decision.ok) fail(decision.error);
 
+			const arrival = paidWithStone ? stoneArrival(character) : null;
 			const nextSlot = createInventorySlotAllocator(inventory);
 			const picks = decision.keep.map((bagId) => ({
 				bagId,
@@ -71,12 +99,13 @@ export const itemsRouter = router({
 				characterId,
 				zoneSession,
 				picks,
-				CLEARED_ZONE,
+				{ ...CLEARED_ZONE, ...arrival },
 			);
 			return {
 				kept: kept.length,
 				discarded: bag.length - kept.length,
 				items: kept,
+				arrival,
 			};
 		}),
 

@@ -1,3 +1,4 @@
+import { isCasterWeapon } from "../skills/data";
 import type { EquippedSlot } from "../stats/types";
 import type { GeneratedItem } from "./types";
 import type { WeaponType } from "./types/base";
@@ -10,11 +11,6 @@ const ATTACK_WEAPONS: ReadonlySet<WeaponType> = new Set<WeaponType>([
 	"greatsword",
 	"twoHandedAxe",
 	"bow",
-]);
-
-const CASTER_WEAPONS: ReadonlySet<WeaponType> = new Set<WeaponType>([
-	"wand",
-	"staff",
 ]);
 
 const TWO_HANDED: ReadonlySet<WeaponType> = new Set<WeaponType>([
@@ -45,7 +41,7 @@ export function isQuiver(item: GeneratedItem): boolean {
 export function weaponArchetype(item: GeneratedItem): WeaponArchetype | null {
 	if (!item.weaponType) return null;
 	if (ATTACK_WEAPONS.has(item.weaponType)) return "attack";
-	if (CASTER_WEAPONS.has(item.weaponType)) return "caster";
+	if (isCasterWeapon(item.weaponType)) return "caster";
 	return null;
 }
 

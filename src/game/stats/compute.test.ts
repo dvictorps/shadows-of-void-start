@@ -303,7 +303,7 @@ describe("computeCharacterStats — equipment contributions", () => {
 		expect(stats.tickRate).toBeCloseTo(1.5);
 	});
 
-	it("caster main hand sets path=spell and tick rate uses base cast speed (1.0)", () => {
+	it("caster main hand sets path=spell and ticks at the weapon kind's cast speed", () => {
 		const eq: EquippedItem[] = [
 			{ slot: "weapon", item: wand("w1", { min: 4, max: 8 }) },
 		];
@@ -313,48 +313,31 @@ describe("computeCharacterStats — equipment contributions", () => {
 			equippedItems: eq,
 		});
 		expect(stats.path).toBe("spell");
-		expect(stats.tickRate).toBe(1.0);
+		expect(stats.tickRate).toBe(1.15);
 	});
 
-	it("spell flat damage on wand folds into swing as elem alongside converted phys", () => {
-		const wandItem: GeneratedItem = {
-			id: "spell-flat-wand",
-			templateId: "test_wand_phys",
-			templateName: "Test Wand Phys",
-			equipmentType: "weapon",
-			weaponType: "wand",
-			rarity: "rare",
-			name: "Test Wand Phys",
-			itemLevel: 10,
-			baseStats: {
-				minDamage: 12,
-				maxDamage: 25,
-				attackSpeed: 1.0,
-				criticalChance: 6,
-			},
-			implicits: [],
-			explicits: [],
-			computedStats: {
-				physicalDamage: { min: 12, max: 25 },
-				elementalDamage: [{ element: "Fire", min: 6, max: 12 }],
-				attackSpeed: 1.0,
-				criticalChance: 6,
-			},
-		};
-		const stats = computeCharacterStats({
-			classDef: mage,
-			level: 1,
-			equippedItems: [{ slot: "weapon", item: wandItem }],
-			selectedElement: "lightning",
+	it("a wand casts for any class, and its base damage does not count", () => {
+		const cast = (classDef: typeof mage | typeof warrior, max: number) =>
+			computeCharacterStats({
+				classDef,
+				level: 1,
+				equippedItems: [{ slot: "weapon", item: wand("w1", { min: 1, max }) }],
+			});
+		expect(cast(warrior, 8).path).toBe("spell");
+		expect(cast(warrior, 8).skills).toHaveLength(3);
+		expect(cast(mage, 900).swings[0].physicalDamage).toEqual({
+			min: 7,
+			max: 13,
 		});
-		const swing = stats.swings[0];
-		expect(swing.physicalDamage).toEqual({ min: 0, max: 0 });
-		const fire = swing.elementalDamage.find((e) => e.element === "Fire");
-		const lightning = swing.elementalDamage.find(
-			(e) => e.element === "Lightning",
-		);
-		expect(fire).toEqual({ element: "Fire", min: 6, max: 12 });
-		expect(lightning).toEqual({ element: "Lightning", min: 15, max: 30 });
+	});
+
+	it("gives the Mage the largest mana pool and regenerates a share of it", () => {
+		const of = (classDef: typeof mage | typeof warrior, level: number) =>
+			computeCharacterStats({ classDef, level, equippedItems: [] });
+		expect(of(mage, 1).maxMana).toBe(120);
+		expect(of(warrior, 1).maxMana).toBe(60);
+		expect(of(mage, 100).maxMana).toBe(318);
+		expect(of(mage, 1).manaRegen).toBeCloseTo(3);
 	});
 
 	it("wand+wand dual-wields without receiving the attack-DW buffs", () => {
@@ -370,7 +353,7 @@ describe("computeCharacterStats — equipment contributions", () => {
 		expect(stats.swings).toHaveLength(2);
 		expect(isAttackDualWielding(stats)).toBe(false);
 		expect(stats.blockChance).toBe(0);
-		expect(stats.tickRate).toBeCloseTo(1.0);
+		expect(stats.tickRate).toBeCloseTo(1.15);
 	});
 
 	it("flat physical from gear adds onto attack swing damage", () => {

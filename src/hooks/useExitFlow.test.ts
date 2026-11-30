@@ -14,6 +14,7 @@ type Props = {
 	bagSize: number | undefined;
 	phase: CombatPhase;
 	teleportStones: number;
+	stoneKeepsAll: boolean;
 };
 
 function setup(initial: Partial<Props> = {}) {
@@ -43,6 +44,7 @@ function setup(initial: Partial<Props> = {}) {
 			initialProps: {
 				bagSize: 0,
 				phase: "exploration",
+				stoneKeepsAll: false,
 				teleportStones: 1,
 				...initial,
 			},
@@ -270,9 +272,39 @@ describe("useExitFlow — exit modal actions", () => {
 	it("closes on a dismiss of an emptied bag without a pending stone", async () => {
 		const t = setup({ bagSize: 1, phase: "camp" });
 		await act(() => t.flow().retreat());
-		t.hook.rerender({ bagSize: 0, phase: "camp", teleportStones: 1 });
+		t.hook.rerender({
+			bagSize: 0,
+			phase: "camp",
+			stoneKeepsAll: false,
+			teleportStones: 1,
+		});
 		await act(() => t.flow().dismissExit());
 		expect(t.modalOpen()).toBe(false);
 		expect(t.server.teleportStone).not.toHaveBeenCalled();
+	});
+
+	it("pays the stone with the exit itself at a Safe Zone, for the whole bag", async () => {
+		const h = setup({ bagSize: 10, stoneKeepsAll: true });
+		await act(() => h.flow().stoneToCity());
+		expect(h.flow().exitKeepCap).toBe(10);
+		await act(() => h.flow().pickSelected(["a", "b"]));
+		expect(h.server.exitZone).toHaveBeenCalledExactlyOnceWith({
+			characterId: CHARACTER_ID,
+			keepIds: ["a", "b"],
+			withStone: true,
+		});
+		expect(h.server.teleportStone).not.toHaveBeenCalled();
+		expect(h.setPendingArrival).toHaveBeenLastCalledWith("city");
+	});
+
+	it("caps a walk out of a Safe Zone at 30%", async () => {
+		const h = setup({ bagSize: 10, stoneKeepsAll: true });
+		await act(() => h.flow().retreat());
+		expect(h.flow().exitKeepCap).toBe(3);
+		await act(() => h.flow().pickSelected(["a"]));
+		expect(h.server.exitZone).toHaveBeenCalledExactlyOnceWith({
+			characterId: CHARACTER_ID,
+			keepIds: ["a"],
+		});
 	});
 });

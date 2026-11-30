@@ -92,7 +92,12 @@ describe("exitZone", () => {
 		});
 		expect(h.cache.inventory()?.map((row) => row.id)).toEqual([10]);
 
-		await call.resolve({ kept: 1, discarded: 1, items: [kept] });
+		await call.resolve({
+			kept: 1,
+			discarded: 1,
+			items: [kept],
+			arrival: null,
+		});
 
 		expect(h.cache.inventory()?.map((row) => row.id)).toEqual([10, 50]);
 	});
@@ -244,26 +249,6 @@ describe("server-only mutations write their answer", () => {
 			travelStartedAt: null,
 			travelArrivesAt: null,
 			unlockedNodes: ["city", "forest_starter"],
-		});
-	});
-
-	it("switchElement writes the attunement", async () => {
-		const h = setup();
-		h.seed({ character: characterRow() });
-		h.server.reply("combat.switchElement", {
-			selectedElement: "fire",
-			lastElementSwitchAt: NOW,
-		});
-
-		await h.call(() =>
-			h
-				.mutations()
-				.switchElement({ characterId: CHARACTER_ID, element: "fire" }),
-		);
-
-		expect(h.cache.character()).toMatchObject({
-			selectedElement: "fire",
-			lastElementSwitchAt: NOW,
 		});
 	});
 });

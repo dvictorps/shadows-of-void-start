@@ -24,7 +24,6 @@ const AMBUSH_PLAN: ZoneEncounterPlan = {
 	ambushes: {
 		fractions: [0.25],
 		packSize: { min: 2, max: 2 },
-		gapWithinPackMs: 200,
 		magicChance: 1,
 	},
 };
@@ -140,7 +139,9 @@ describe("useEncounterSchedule — walking the route", () => {
 		expect(onEncounter).not.toHaveBeenCalled();
 
 		advance(TICK_MS);
-		expect(onEncounter).toHaveBeenCalledExactlyOnceWith("goblin", "normal");
+		expect(onEncounter).toHaveBeenCalledExactlyOnceWith([
+			{ monsterId: "goblin", rarity: "normal" },
+		]);
 		expect(result.current.nextStopIndex).toBe(1);
 		expect(result.current.calmariaElapsedMs).toBe(1250);
 	});
@@ -184,7 +185,7 @@ describe("useEncounterSchedule — waiting for the server's visit", () => {
 
 describe("useEncounterSchedule — camps", () => {
 	it("fires each server threshold once, with its index", () => {
-		const { result, onCampTriggered } = setup({
+		const { onCampTriggered } = setup({
 			serverCampThresholdsMs: [3500, 6500],
 		});
 		advance(3550);
@@ -192,7 +193,6 @@ describe("useEncounterSchedule — camps", () => {
 
 		advance(700);
 		expect(onCampTriggered).toHaveBeenCalledExactlyOnceWith(0);
-		expect(result.current.campSource).toBe("baked");
 
 		advance(3500);
 		expect(onCampTriggered).toHaveBeenCalledTimes(2);
@@ -214,52 +214,39 @@ describe("useEncounterSchedule — camps", () => {
 		advance(1500);
 		expect(onCampTriggered).toHaveBeenCalledExactlyOnceWith(0);
 	});
-
-	it("an incense camp marks where it was lit and switches the source", () => {
-		const { result } = setup();
-		advance(700);
-		act(() => result.current.startIncenseCamp());
-		expect(result.current.campSource).toBe("incense");
-		expect(result.current.incenseCampsMs).toEqual([700]);
-	});
 });
 
 describe("useEncounterSchedule — ambushes", () => {
-	it("rolls pack members with the ambush's magic chance and holds the pack open", () => {
-		const { result, onEncounter } = setup({
+	it("meets the ambush as one group, with its magic chance, flagged while it fights", () => {
+		const { result, rerender, initialProps, onEncounter } = setup({
 			encounterPlan: AMBUSH_PLAN,
 			serverCampThresholdsMs: [],
 		});
-		const pack = routeOf(result.current).stops.filter(
-			(s) => s.kind === "encounter" && s.pack === 0,
+		const ambush = routeOf(result.current).stops.find(
+			(s) => s.kind === "encounter" && s.ambush,
 		);
-		expect(pack).toHaveLength(2);
+		advance(Math.ceil((ambush?.atMs ?? 0) / TICK_MS) * TICK_MS);
+		const magic = { monsterId: "goblin", rarity: "magic" };
+		expect(onEncounter).toHaveBeenLastCalledWith([magic, magic]);
 
-		advance(Math.ceil(pack[0].atMs / TICK_MS) * TICK_MS);
-		expect(onEncounter).toHaveBeenLastCalledWith("goblin", "magic");
+		rerender({ ...initialProps, isSearching: false });
 		expect(result.current.ambushActive).toBe(true);
-		expect(result.current.isAmbushPackActive()).toBe(true);
-
-		advance(200);
-		expect(onEncounter).toHaveBeenLastCalledWith("goblin", "magic");
+		rerender({ ...initialProps, isSearching: true });
 		expect(result.current.ambushActive).toBe(false);
 	});
 });
 
 describe("useEncounterSchedule — visits", () => {
-	it("a new visit resets the walk, the camps fired and the camp source", () => {
+	it("a new visit resets the walk and the camps fired", () => {
 		const { result, rerender, initialProps, onCampTriggered, enterZone } =
 			setup();
 		advance(6500);
 		expect(onCampTriggered).toHaveBeenCalledTimes(1);
-		act(() => result.current.startIncenseCamp());
 
 		rerender({ ...initialProps, active: false });
 		enterZone();
 		expect(result.current.calmariaElapsedMs).toBe(0);
 		expect(result.current.nextStopIndex).toBe(0);
-		expect(result.current.campSource).toBe("baked");
-		expect(result.current.incenseCampsMs).toEqual([]);
 
 		advance(6500);
 		expect(onCampTriggered).toHaveBeenCalledTimes(2);

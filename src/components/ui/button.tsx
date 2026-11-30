@@ -31,6 +31,7 @@ const buttonVariants = cva(
 				toggle:
 					"rounded-none border border-white/40 bg-black text-white/60 hover:border-white/60 hover:text-white/80 aria-pressed:border-white aria-pressed:bg-white/10 aria-pressed:text-white",
 				mapNode: "rounded-full border-2 bg-black",
+				bare: "rounded-none bg-transparent",
 				item: "relative flex rounded-md transition-colors",
 			},
 			size: {
@@ -50,6 +51,7 @@ const buttonVariants = cva(
 				"hud-icon": "h-auto p-2.5 [&_svg:not([class*='size-'])]:size-5",
 				"hud-slot": "relative size-20 p-0",
 				"hud-slot-md": "relative h-16 w-16 p-0",
+				cover: "absolute inset-0 h-full w-full p-0",
 				wide: "h-9 px-5 py-2",
 				hero: "h-12 px-12 text-xl uppercase tracking-hero",
 				tab: "h-auto px-3 py-1 font-normal",

@@ -1,20 +1,15 @@
 import { useEffect, useRef } from "react";
 
 import { getBossConfig } from "#/game/bosses";
-import { translateEnemyName } from "#/game/world/i18n";
-import type {
-	BossIntroStage,
-	CampSource,
-	Enemy,
-	RareIntroStage,
-} from "#/hooks/useCombatLoop";
+import { type EnemyGroup, headlinerOf } from "#/game/combat/group";
+import type { BossIntroStage, RareIntroStage } from "#/hooks/useCombatLoop";
 
+import type { SafeZoneActions } from "./combat-scene/CampScreen";
 import CombatArena from "./combat-scene/CombatArena";
 import CombatBottomHud, {
 	type CombatBottomHudProps,
 } from "./combat-scene/CombatBottomHud";
 import CombatTopHud from "./combat-scene/CombatTopHud";
-import EnemyNameplate from "./combat-scene/EnemyNameplate";
 import type { CombatSceneState } from "./combat-scene/reveal";
 import type { ZonePathState } from "./combat-scene/ZonePath";
 
@@ -27,9 +22,10 @@ type SceneProps = {
 	isBossNode: boolean;
 	rareIntroStage: RareIntroStage;
 	bossIntroStage: BossIntroStage;
-	enemy: Enemy | null;
+	enemies: EnemyGroup;
+	targetSlot: number | null;
+	onSelectTarget: (slot: number) => void;
 	lastKillXp?: number;
-	campSource: CampSource;
 	ambushActive: boolean;
 	onRetreat: () => void;
 	bagCount: number;
@@ -37,7 +33,7 @@ type SceneProps = {
 	path: ZonePathState;
 	onDismissMinibossModal: () => void;
 	zoneId: string;
-	onDismissCamp: () => void;
+	safeZone: SafeZoneActions;
 };
 
 type Props = SceneProps & CombatBottomHudProps;
@@ -49,7 +45,9 @@ export default function CombatScene({
 	isBossNode,
 	rareIntroStage,
 	bossIntroStage,
-	enemy,
+	enemies,
+	targetSlot,
+	onSelectTarget,
 	events,
 	ambushActive,
 	onRetreat,
@@ -59,12 +57,11 @@ export default function CombatScene({
 	lastKillXp,
 	onDismissMinibossModal,
 	zoneId,
-	campSource,
-	onDismissCamp,
+	safeZone,
 	...bottomHud
 }: Props) {
+	const enemy = headlinerOf(enemies);
 	const bossConfig = enemy ? getBossConfig(enemy) : null;
-	const enemyDisplayName = enemy ? translateEnemyName(enemy) : "";
 	const stages = { state, rareIntroStage, bossIntroStage };
 
 	const sectionRef = useRef<HTMLElement>(null);
@@ -96,27 +93,17 @@ export default function CombatScene({
 			/>
 			<CombatArena
 				stages={stages}
-				enemy={enemy}
-				displayName={enemyDisplayName}
-				bossConfig={bossConfig}
+				enemies={enemies}
+				targetSlot={targetSlot}
+				onSelectTarget={onSelectTarget}
 				events={events}
-				ambushActive={ambushActive}
 				lastKillXp={lastKillXp}
 				isBossNode={isBossNode}
 				onDismissMinibossModal={onDismissMinibossModal}
 				onRetreat={onRetreat}
 				zoneId={zoneId}
-				campSource={campSource}
-				onDismissCamp={onDismissCamp}
+				safeZone={safeZone}
 				path={path}
-				nameplate={
-					<EnemyNameplate
-						enemy={enemy}
-						displayName={enemyDisplayName}
-						bossConfig={bossConfig}
-						stages={stages}
-					/>
-				}
 			/>
 			<CombatBottomHud events={events} {...bottomHud} />
 		</section>

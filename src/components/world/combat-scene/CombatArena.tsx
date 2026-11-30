@@ -1,30 +1,26 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { type ReactNode, useMemo } from "react";
+import type { ReactNode } from "react";
 
-import type { BossConfig } from "#/game/bosses";
-import type { CampSource, DamageEvent, Enemy } from "#/hooks/useCombatLoop";
+import type { EnemyGroup } from "#/game/combat/group";
+import type { DamageEvent } from "#/hooks/useCombatLoop";
 
-import CampScreen from "./CampScreen";
-import EnemyHpBar from "./EnemyHpBar";
-import EnemySprite from "./EnemySprite";
+import CampScreen, { type SafeZoneActions } from "./CampScreen";
+import EnemyFigure from "./EnemyFigure";
 import { fightBackdropFor } from "./fight-backdrop";
-import FloatingDamage from "./FloatingDamage";
 import FloatingXp from "./FloatingXp";
-import {
-	type ArenaView,
-	arenaView,
-	hpBarVisible,
-	type IntroStages,
-	isStagedEnemy,
-} from "./reveal";
-import { useEnemySpriteMotion } from "./useEnemySpriteMotion";
+import { type ArenaView, arenaView, type IntroStages } from "./reveal";
 import ZoneCompletePanel from "./ZoneCompletePanel";
 import ZonePath, { type ZonePathState } from "./ZonePath";
 
 const LAYER = {
-	path: { className: "absolute inset-0 px-6 pt-16 pb-4", inS: 0.5, outS: 0.5 },
+	path: {
+		className: "absolute inset-y-0 right-28 left-0 pt-16 pb-4 pl-6",
+		inS: 0.5,
+		outS: 0.5,
+	},
 	fight: {
-		className: "absolute inset-0 isolate flex flex-col items-center gap-4",
+		className:
+			"absolute inset-0 isolate flex items-center justify-center px-28 pt-12",
 		inS: 0.5,
 		outS: 0.5,
 	},
@@ -37,99 +33,65 @@ const LAYER = {
 
 export default function CombatArena({
 	stages,
-	enemy,
-	displayName,
-	bossConfig,
+	enemies,
+	targetSlot,
+	onSelectTarget,
 	events,
-	ambushActive,
 	lastKillXp,
 	isBossNode,
 	onDismissMinibossModal,
 	onRetreat,
 	zoneId,
-	campSource,
-	onDismissCamp,
+	safeZone,
 	path,
-	nameplate,
 }: {
 	stages: IntroStages;
-	enemy: Enemy | null;
-	displayName: string;
-	bossConfig: BossConfig | null;
+	enemies: EnemyGroup;
+	targetSlot: number | null;
+	onSelectTarget: (slot: number) => void;
 	events: DamageEvent[];
-	ambushActive: boolean;
 	lastKillXp?: number;
 	isBossNode: boolean;
 	onDismissMinibossModal: () => void;
 	onRetreat: () => void;
 	zoneId: string;
-	campSource: CampSource;
-	onDismissCamp: () => void;
+	safeZone: SafeZoneActions;
 	path: ZonePathState;
-	nameplate: ReactNode;
 }) {
 	const { state } = stages;
-	const enemyEvents = useMemo(
-		() => events.filter((e) => e.target === "enemy"),
-		[events],
-	);
-	const lastSwingHit = useMemo(
-		() => enemyEvents.findLast((e) => e.weaponType && !e.isMiss) ?? null,
-		[enemyEvents],
-	);
-	const { enemyControls, redFlashControls } = useEnemySpriteMotion({
-		enemy,
-		state,
-		enemyEvents,
-	});
-	const enemyOnStage = state !== "searching" && state !== "miniboss_victory";
-	const view = arenaView(state, ambushActive);
+	const view = arenaView(state);
 
 	const layer = LAYER[view];
 	const backdrop = fightBackdropFor(zoneId);
 	const fight = (
 		<>
 			{backdrop && <FightBackdrop src={backdrop} />}
-			{nameplate}
-			<div className="relative flex w-full flex-1 items-center justify-center">
-				{state === "miniboss_victory" && (
-					<ZoneCompletePanel
-						onContinue={onDismissMinibossModal}
-						onRetreat={onRetreat}
-						showContinue={!isBossNode}
-					/>
-				)}
-				{enemy && enemyOnStage && (
-					<EnemySprite
+			{state === "miniboss_victory" ? (
+				<ZoneCompletePanel
+					onContinue={onDismissMinibossModal}
+					onRetreat={onRetreat}
+					showContinue={!isBossNode}
+				/>
+			) : (
+				enemies.map((enemy) => (
+					<EnemyFigure
+						key={enemy.slot}
 						enemy={enemy}
-						displayName={displayName}
-						bossConfig={bossConfig}
-						enemyControls={enemyControls}
-						redFlashControls={redFlashControls}
-						lastSwingHit={lastSwingHit}
+						stages={stages}
+						events={events}
+						crowded={enemies.length > 1}
+						isTarget={enemy.slot === targetSlot}
+						onSelect={() => onSelectTarget(enemy.slot)}
 					/>
-				)}
-
-				<div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-					<AnimatePresence>
-						{enemyEvents.map((event) => (
-							<FloatingDamage key={event.id} event={event} />
-						))}
-					</AnimatePresence>
-				</div>
-
-				<div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
-					<AnimatePresence>
-						{state === "victory" && lastKillXp !== undefined && (
-							<FloatingXp amount={lastKillXp} />
-						)}
-					</AnimatePresence>
-				</div>
-			</div>
-
-			{enemy && state !== "miniboss_victory" && (
-				<EnemyHpBarSlot enemy={enemy} visible={hpBarVisible(stages)} />
+				))
 			)}
+			<div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center">
+				<AnimatePresence>
+					{state === "victory" && lastKillXp !== undefined && (
+						<FloatingXp amount={lastKillXp} />
+					)}
+				</AnimatePresence>
+			</div>
 		</>
 	);
 	const content = {
@@ -137,9 +99,8 @@ export default function CombatArena({
 		camp: (
 			<CampScreen
 				zoneId={zoneId}
-				source={campSource}
-				onReturn={onRetreat}
-				onContinue={onDismissCamp}
+				keepsAllWithStone={!isBossNode}
+				safeZone={safeZone}
 			/>
 		),
 		fight,
@@ -198,33 +159,5 @@ function FightBackdrop({ src }: { src: string }) {
 				}}
 			/>
 		</div>
-	);
-}
-
-function EnemyHpBarSlot({
-	enemy,
-	visible,
-}: {
-	enemy: Enemy;
-	visible: boolean;
-}) {
-	return (
-		<motion.div
-			className="flex w-full justify-center"
-			initial={{ opacity: 0, y: -6 }}
-			animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : -6 }}
-			transition={{
-				duration: 0.45,
-				ease: "easeOut",
-				delay: visible && !isStagedEnemy(enemy) ? 0.16 : 0,
-			}}
-		>
-			<EnemyHpBar
-				current={enemy.currentHp}
-				max={enemy.scaled.hp}
-				currentBarrier={enemy.currentBarrier}
-				maxBarrier={enemy.scaled.barrier}
-			/>
-		</motion.div>
 	);
 }

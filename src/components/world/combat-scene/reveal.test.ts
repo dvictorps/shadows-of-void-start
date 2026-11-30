@@ -4,11 +4,7 @@ import { arenaView } from "./reveal";
 
 describe("arenaView", () => {
 	it("shows the path while exploring", () => {
-		expect(arenaView("searching", false)).toBe("path");
-	});
-
-	it("stays on the fight between the mobs of an ambush pack", () => {
-		expect(arenaView("searching", true)).toBe("fight");
+		expect(arenaView("searching")).toBe("path");
 	});
 
 	it("shows the fight from the intro to the zone-complete panel", () => {
@@ -19,12 +15,11 @@ describe("arenaView", () => {
 			"victory",
 			"miniboss_victory",
 		] as const) {
-			expect(arenaView(state, false)).toBe("fight");
+			expect(arenaView(state)).toBe("fight");
 		}
 	});
 
 	it("cuts to the camp screen in a camp", () => {
-		expect(arenaView("acampamento", false)).toBe("camp");
-		expect(arenaView("acampamento", true)).toBe("camp");
+		expect(arenaView("acampamento")).toBe("camp");
 	});
 });

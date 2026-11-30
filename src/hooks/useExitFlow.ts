@@ -29,6 +29,7 @@ export function useExitFlow({
 	bagSize,
 	phase,
 	teleportStones,
+	stoneKeepsAll,
 	exitModal,
 	server,
 	backToMap,
@@ -39,6 +40,7 @@ export function useExitFlow({
 	bagSize: number | undefined;
 	phase: CombatPhase;
 	teleportStones: number;
+	stoneKeepsAll: boolean;
 	exitModal: ModalHandle;
 	server: ExitFlowServer;
 	backToMap: () => void;
@@ -72,7 +74,7 @@ export function useExitFlow({
 	const stoneToCity = async () => {
 		if (isUsingTeleportStone || exitModal.isOpen) return;
 		if (teleportStones <= 0) return;
-		const plan = planZoneExit(bagSize, phase);
+		const plan = planZoneExit(bagSize, stoneKeepsAll ? "camp" : phase);
 		if (plan.kind === "wait") return;
 		if (plan.kind === "pick") {
 			pendingStoneRef.current = true;
@@ -112,17 +114,24 @@ export function useExitFlow({
 		if (committingRef.current) return;
 		committingRef.current = true;
 		const wasPendingStone = takePendingStone();
+		const paysHere = wasPendingStone && stoneKeepsAll;
 		try {
-			await exitZone({ characterId, keepIds });
+			if (paysHere) setPendingArrival("city");
+			await exitZone(
+				paysHere
+					? { characterId, keepIds, withStone: true }
+					: { characterId, keepIds },
+			);
 		} catch (err) {
 			pendingStoneRef.current = wasPendingStone;
+			if (paysHere) setPendingArrival(null);
 			exitModal.open();
 			toast.error(serverErrorMessage(err, m.inventory_full_error()));
 			return;
 		} finally {
 			committingRef.current = false;
 		}
-		if (wasPendingStone) await fireStoneToCity();
+		if (wasPendingStone && !paysHere) await fireStoneToCity();
 	};
 
 	const pickSelected = async (ids: string[]) => {

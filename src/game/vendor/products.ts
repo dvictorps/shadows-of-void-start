@@ -1,9 +1,9 @@
-import { MAX_POTIONS } from "../combat/constants";
+import { MAX_CAMP_KITS, MAX_POTIONS } from "../combat/constants";
 import { hasOwnKey } from "../typed-object";
 
-export type VendorProductId = "potion" | "teleport_stone";
+export type VendorProductId = "potion" | "teleport_stone" | "camp_kit";
 
-export type VendorCounterField = "potions" | "teleportStones";
+export type VendorCounterField = "potions" | "teleportStones" | "campKits";
 
 export interface VendorProduct {
 	id: VendorProductId;
@@ -31,9 +31,18 @@ const TELEPORT_STONE: VendorProduct = {
 	counterField: "teleportStones",
 };
 
+const CAMP_KIT: VendorProduct = {
+	id: "camp_kit",
+	priceRubys: 60,
+	emoji: "🏕️",
+	counterField: "campKits",
+	cap: MAX_CAMP_KITS,
+};
+
 export const VENDOR_PRODUCTS = {
 	potion: POTION,
 	teleport_stone: TELEPORT_STONE,
+	camp_kit: CAMP_KIT,
 } satisfies Record<VendorProductId, VendorProduct>;
 
 export function findVendorProduct(id: string): VendorProduct | null {

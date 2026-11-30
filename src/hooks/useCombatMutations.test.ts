@@ -34,7 +34,6 @@ const KILL_OUTCOME = {
 	xpGained: 5,
 	levelsGained: 0,
 	potionDropped: false,
-	incenseDropped: false,
 };
 
 describe("recordKill", () => {
@@ -193,62 +192,43 @@ describe("consumePotion", () => {
 	});
 });
 
-describe("consumeIncense", () => {
-	it("spends one incense optimistically and restores it on rejection", async () => {
+describe("spendCampKit", () => {
+	it("writes the kit spent and the restored vitals", async () => {
 		const h = setup();
-		const character = characterRow({ etherealIncense: 2 });
-		h.seed({ character });
-
-		const call = await h.start("combat.consumeEtherealIncense", () =>
-			h.mutations().consumeIncense({ characterId: CHARACTER_ID }),
-		);
-		expect(h.cache.character()?.etherealIncense).toBe(1);
-
-		await call.reject("Sem incenso");
-		expect(h.cache.character()).toEqual(character);
-	});
-
-	it("writes the server's count on success", async () => {
-		const h = setup();
-		h.seed({ character: characterRow({ etherealIncense: 2 }) });
-		h.server.reply("combat.consumeEtherealIncense", { etherealIncense: 0 });
-
+		h.seed({ character: characterRow({ campKits: 2, hpCurrent: 10 }) });
+		h.server.reply("combat.spendCampKit", {
+			campKits: 1,
+			hpCurrent: 100,
+			barrierCurrent: 30,
+		});
 		await h.call(() =>
-			h.mutations().consumeIncense({ characterId: CHARACTER_ID }),
+			h.mutations().spendCampKit({ characterId: CHARACTER_ID }),
 		);
-
-		expect(h.cache.character()?.etherealIncense).toBe(0);
+		expect(h.cache.character()).toMatchObject({
+			campKits: 1,
+			hpCurrent: 100,
+			barrierCurrent: 30,
+		});
 	});
 });
 
-describe("camp", () => {
-	it("enterCamp marks the camp and the threshold used", async () => {
+describe("Safe Zone", () => {
+	it("enterCamp marks the Safe Zone and the threshold used, exitCamp leaves it", async () => {
 		const h = setup();
 		h.seed({ character: characterRow() });
-		h.server.reply("combat.enterCamp", { inCamp: true });
+		h.server.reply("combat.enterCamp", { atSafeZone: true });
+		h.server.reply("combat.exitCamp", { inCamp: false, atSafeZone: false });
 
 		await h.call(() =>
 			h.mutations().enterCamp({ characterId: CHARACTER_ID, thresholdIndex: 1 }),
 		);
-
 		expect(h.cache.character()).toMatchObject({
-			inCamp: true,
+			atSafeZone: true,
+			inCamp: false,
 			lastCampIndex: 1,
 		});
-	});
-
-	it("enterCampViaIncense and exitCamp toggle the camp flag", async () => {
-		const h = setup();
-		h.seed({ character: characterRow() });
-		h.server.reply("combat.enterCampViaIncense", { inCamp: true });
-		h.server.reply("combat.exitCamp", { inCamp: false });
-
-		await h.call(() =>
-			h.mutations().enterCampViaIncense({ characterId: CHARACTER_ID }),
-		);
-		expect(h.cache.character()?.inCamp).toBe(true);
 
 		await h.call(() => h.mutations().exitCamp({ characterId: CHARACTER_ID }));
-		expect(h.cache.character()?.inCamp).toBe(false);
+		expect(h.cache.character()?.atSafeZone).toBe(false);
 	});
 });

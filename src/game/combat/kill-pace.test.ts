@@ -20,7 +20,6 @@ const PLAN: ZoneEncounterPlan = {
 	ambushes: {
 		fractions: [0.4, 0.8],
 		packSize: { min: 3, max: 4 },
-		gapWithinPackMs: 800,
 		magicChance: 0.5,
 	},
 };

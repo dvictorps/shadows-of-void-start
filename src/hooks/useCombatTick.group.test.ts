@@ -5,11 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { RolledSwing } from "#/game/combat/damage";
 import { type EnemyGroup, lineUp, withEnemy } from "#/game/combat/group";
-import type { ComputedCharacterStats } from "#/game/stats/types";
+import type { SkillId } from "#/game/skills/data";
+import { buildSkillProfiles } from "#/game/skills/profile";
+import type { ComputedCharacterStats, SwingProfile } from "#/game/stats/types";
 
 import { makeEnemy, makeStats } from "./combat-test-fixtures";
 import { useBarrier } from "./useBarrier";
 import { useCombatTick } from "./useCombatTick";
+
+const NO_AUTO: ReadonlySet<SkillId> = new Set();
 
 type TickParams = Parameters<typeof useCombatTick>[0];
 
@@ -28,11 +32,13 @@ function fight(
 	{
 		stats = {},
 		damage = 10,
+		autoCast = NO_AUTO,
 		enemyDamage = 1,
 		hp = 1000,
 	}: {
 		stats?: Partial<ComputedCharacterStats>;
 		damage?: number;
+		autoCast?: ReadonlySet<SkillId>;
 		enemyDamage?: number;
 		hp?: number;
 	} = {},
@@ -53,6 +59,8 @@ function fight(
 			isEngaged: true,
 			enemies: group,
 			targetSlot,
+
+			autoCast,
 			stats: playerStats,
 			initialHp: hp,
 			potions: 0,
@@ -64,7 +72,10 @@ function fight(
 			syncVitals: async () => {},
 			consumePotion: async () => {},
 			deps: {
-				rollPlayerSwing: () => hit(damage),
+				rollPlayerSwing: ({ multiplier = 1, alwaysCrit = false }) => ({
+					...hit(damage * multiplier),
+					isCrit: alwaysCrit,
+				}),
 				rollEnemyAttack: () => hit(enemyDamage),
 				playSfx: () => {},
 				playPlayerSwingSfx: () => {},
@@ -78,8 +89,13 @@ function fight(
 		onPlayerDeath,
 		hps: () => group.map((e) => e.currentHp),
 		barriers: () => group.map((e) => e.currentBarrier),
+		staggered: () => group.map((e) => e.staggered ?? false),
 		target: (slot: number) => {
 			targetSlot = slot;
+			rerender();
+		},
+		cast: (id: SkillId) => {
+			act(() => result.current.castSkill(id));
 			rerender();
 		},
 		ticks: (n: number) => {
@@ -191,5 +207,118 @@ describe("useCombatTick — groups", () => {
 		);
 		expect(taken).toHaveLength(1);
 		expect(f.result.current.playerHp).toBe(0);
+	});
+});
+
+describe("useCombatTick — skills", () => {
+	const armed = (
+		weaponType: SwingProfile["weaponType"],
+		stats: Partial<ComputedCharacterStats> = {},
+	): Partial<ComputedCharacterStats> => {
+		const swing = { ...makeStats().swings[0], weaponType };
+		return {
+			tickRate: 0.0001,
+			maxMana: 100,
+			swings: [swing],
+			skills: buildSkillProfiles(swing, 1, { fire: 0, cold: 0, lightning: 0 }),
+			...stats,
+		};
+	};
+
+	it("casts once, pays the mana and waits for the cooldown", () => {
+		const f = fight([makeEnemy(100)], { stats: armed("bow") });
+		f.cast("arrowRain");
+		f.cast("arrowRain");
+		expect(f.hps()).toEqual([90]);
+		expect(f.result.current.mana).toBe(80);
+	});
+
+	it("does nothing without the weapon that gives the skill", () => {
+		const f = fight([makeEnemy(100)], { stats: armed("bow") });
+		f.cast("cleave");
+		expect(f.hps()).toEqual([100]);
+		expect(f.result.current.mana).toBe(100);
+	});
+
+	it("shares area damage between several enemies", () => {
+		const f = fight([makeEnemy(100), makeEnemy(100)], {
+			stats: armed("bow"),
+			damage: 30,
+		});
+		f.cast("arrowRain");
+		expect(f.hps()).toEqual([80, 80]);
+	});
+
+	it("carries a cleave's leftover damage, through barriers, to the next enemy", () => {
+		const shielded = makeEnemy(100, {
+			currentBarrier: 10,
+			scaled: { barrier: 10 },
+		});
+		const f = fight([makeEnemy(20), shielded], {
+			stats: armed("axe"),
+			damage: 50,
+		});
+		f.cast("cleave");
+		expect(f.hps()).toEqual([0, 80]);
+		expect(f.barriers()).toEqual([0, 0]);
+		expect(f.resolveKill).toHaveBeenCalledOnce();
+	});
+
+	it("gives the mana and the cooldown back when an execution kills", () => {
+		const f = fight([makeEnemy(10), makeEnemy(100)], {
+			stats: armed("dagger"),
+		});
+		f.cast("execution");
+		expect(f.result.current.mana).toBe(100);
+		f.cast("execution");
+		expect(f.hps()).toEqual([0, 90]);
+		expect(f.result.current.mana).toBe(80);
+		expect(f.pushEvent).toHaveBeenCalledWith(
+			expect.objectContaining({ skillId: "execution", isCrit: true }),
+		);
+	});
+
+	it("delays and marks the enemies a ground slam hits", () => {
+		const slow = () => makeEnemy(1000, { scaled: { attackSpeed: 1 } });
+		const f = fight([slow(), slow()], { stats: armed("mace") });
+		f.ticks(10);
+		f.cast("groundSlam");
+		expect(f.staggered()).toEqual([true, true]);
+		f.ticks(10);
+		expect(f.staggered()).toEqual([false, false]);
+		expect(f.result.current.playerHp).toBe(1000);
+		f.ticks(12);
+		expect(f.result.current.playerHp).toBeLessThan(1000);
+	});
+
+	it("counts life on hit once per cast, however many it hits", () => {
+		const f = fight([makeEnemy(100), makeEnemy(100), makeEnemy(100)], {
+			stats: armed("bow", { lifeGainOnHit: 5 }),
+			enemyDamage: 100,
+		});
+		f.ticks(1);
+		const hurt = f.result.current.playerHp;
+		f.cast("arrowRain");
+		expect(f.result.current.playerHp).toBe(hurt + 5);
+	});
+
+	it("recasts a checked skill by itself, and only that one", () => {
+		const f = fight([makeEnemy(100)], {
+			stats: armed("wand"),
+			autoCast: new Set<SkillId>(["blizzard"]),
+		});
+		f.ticks(3);
+		expect(f.hps()).toEqual([90]);
+		expect(Object.keys(f.result.current.cooldowns)).toEqual(["blizzard"]);
+		f.ticks(161);
+		expect(f.hps()).toEqual([80]);
+	});
+
+	it("gains mana on hit and on kill", () => {
+		const f = fight([makeEnemy(10)], {
+			stats: armed("bow", { manaGainOnHit: 3, manaOnKill: 4 }),
+		});
+		f.cast("arrowRain");
+		expect(f.result.current.mana).toBe(87);
 	});
 });

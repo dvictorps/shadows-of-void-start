@@ -30,7 +30,7 @@ import type {
 	PrefixMonsterModId,
 	SuffixMonsterModId,
 } from "./lexicon/types";
-import type { CampSource, WorldNode } from "./types";
+import type { WorldNode } from "./types";
 
 export interface RareNameSeed {
 	primary: number;
@@ -92,11 +92,7 @@ const CAMP_LINE_I18N = {
 	fenda_vazio: m.camp_line_fenda_vazio,
 } satisfies Record<string, () => string>;
 
-export function translateCampLine(
-	zoneId: string,
-	source: CampSource = "baked",
-): string {
-	if (source === "incense") return m.camp_line_incense();
+export function translateCampLine(zoneId: string): string {
 	return hasOwnKey(CAMP_LINE_I18N, zoneId)
 		? CAMP_LINE_I18N[zoneId]()
 		: m.camp_line_fallback();
