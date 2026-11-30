@@ -12,6 +12,7 @@ export interface ZoneEncounterPlan {
 	calmariaBudgetSeconds: number;
 	gapBetweenSpawns: { min: number; max: number };
 	campFractions: readonly number[];
+	pairChance?: number;
 	ambushes?: {
 		fractions: readonly number[];
 		packSize: { min: number; max: number };

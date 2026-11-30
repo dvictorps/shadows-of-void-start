@@ -548,3 +548,65 @@ describe("useCombatLoop — pausing and resuming the same visit", () => {
 		expect(result.current.enemy?.rarity).toBe("unique");
 	});
 });
+
+describe("useCombatLoop — groups", () => {
+	const pair: Props["rollGroup"] = (member) => [member, member];
+
+	it("ends the fight only when the whole group is dead, crediting each kill", async () => {
+		const { result, server } = setup({ rollGroup: pair });
+		advance(SPAWN_GAP_MS);
+		expect(result.current.enemies.map((e) => e.slot)).toEqual([0, 1]);
+
+		advance(STEP_MS);
+		expect(result.current.state).toBe("engaged");
+		expect(server.recordKill).toHaveBeenCalledOnce();
+		expect(result.current.targetSlot).toBe(1);
+
+		advance(STEP_MS);
+		expect(result.current.state).toBe("victory");
+		expect(server.recordKill).toHaveBeenCalledTimes(2);
+		const xp = result.current.enemies.reduce(
+			(sum, e) => sum + e.scaled.xpReward,
+			0,
+		);
+		expect(result.current.lastKill?.xp).toBe(xp);
+
+		await flushServer();
+		advance(VICTORY_DELAY_MS);
+		expect(result.current.state).toBe("searching");
+		expect(result.current.enemies).toEqual([]);
+	});
+
+	it("lets the player choose a living target, and drops the choice with the fight", async () => {
+		const { result } = setup({ rollGroup: pair });
+		advance(SPAWN_GAP_MS);
+		expect(result.current.enemy?.slot).toBe(0);
+
+		act(() => result.current.selectTarget(1));
+		expect(result.current.targetSlot).toBe(1);
+		expect(result.current.enemy?.slot).toBe(1);
+
+		advance(STEP_MS);
+		act(() => result.current.selectTarget(1));
+		expect(result.current.targetSlot).toBe(0);
+
+		advance(STEP_MS);
+		await flushServer();
+		advance(VICTORY_DELAY_MS);
+		expect(result.current.targetSlot).toBeNull();
+		expect(result.current.enemy).toBeNull();
+	});
+
+	it("opens a queued incense camp after the whole group", async () => {
+		const { result, server } = setup({ rollGroup: pair });
+		advance(SPAWN_GAP_MS);
+		act(() => result.current.triggerIncense());
+		advance(STEP_MS);
+		expect(result.current.state).toBe("engaged");
+		advance(STEP_MS);
+		await flushServer();
+		advance(VICTORY_DELAY_MS);
+		expect(result.current.state).toBe("acampamento");
+		expect(server.enterCampViaIncense).toHaveBeenCalledOnce();
+	});
+});

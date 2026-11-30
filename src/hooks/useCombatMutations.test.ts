@@ -60,6 +60,35 @@ describe("recordKill", () => {
 		expect(h.cache.zoneBag()?.map((e) => e.bagId)).toEqual(["a", "b"]);
 	});
 
+	it("sends the kills of a group one at a time, even after one fails", async () => {
+		const h = setup();
+		h.seed({ character: characterRow({ xp: 0 }), zoneBag: [] });
+		const kill = () =>
+			h.mutations().recordKill({
+				characterId: CHARACTER_ID,
+				monsterId: "goblin",
+				monsterLevel: 1,
+				monsterRarity: "normal",
+			});
+		const sent = () =>
+			h.server.fake.calls.filter((c) => c.path === "combat.recordKill").length;
+
+		const first = await h.start("combat.recordKill", kill);
+		const second = kill();
+		await h.call(async () => {});
+		expect(sent()).toBe(1);
+
+		h.server.reply("combat.recordKill", {
+			...KILL_OUTCOME,
+			character: { xp: 10, currentZoneKills: 2 },
+			drops: [],
+		});
+		await first.reject("network");
+		await h.call(() => second);
+		expect(sent()).toBe(2);
+		expect(h.cache.character()?.xp).toBe(10);
+	});
+
 	it("leaves the bag alone when nothing dropped", async () => {
 		const h = setup();
 		const bag = [bagEntry("a")];

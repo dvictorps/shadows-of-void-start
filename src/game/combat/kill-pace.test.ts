@@ -54,6 +54,11 @@ describe("maxPacedKills", () => {
 		expect(maxPacedKills(PLAN, 0)).toBe(9);
 	});
 
+	it("counts both enemies of every regular encounter where pairs can spawn", () => {
+		const pairs = { ...PLAN, pairChance: 0.2 };
+		expect(maxPacedKills(pairs, 15_000)).toBe((10 + 1) * 2 + 8);
+	});
+
 	it("adds nothing for ambushes in a zone without them", () => {
 		const { ambushes: _, ...calm } = PLAN;
 		expect(maxPacedKills(calm, 15_000)).toBe(10 + 1);

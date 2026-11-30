@@ -79,7 +79,7 @@ Each zone declares how its route is paced. The schedule is generated per route �
 
 These are ceilings an honest player never reaches; a script that claims kills at an honest player's pace is accepted (see the threat model).
 
-The schedule lives as data per zone (`src/game/world/act-1.ts`). The combat engine reads and dispatches events; spawn mechanics use an abstract `spawn event` shape (e.g., `{ size: 1, kind, ... }`) so future multi-enemy combat (NvN) can plug `size: N` ambush events without changing the engine surface.
+The schedule lives as data per zone (`src/game/world/act-1.ts`). The combat engine fights an **enemy group** of any size (see Combat Resolution → Groups); every encounter is a group of one today. A zone that declares `pairChance` has its kill ceiling doubled for regular encounters; the route does not roll pairs yet and no zone declares it.
 
 ### Acampamento
 
@@ -316,6 +316,14 @@ Combat is automatic and **status-machine driven**: both sides have stats, attack
 - The defending side mitigates with its **armor / evasion / barrier / resistances** before the hit lands. Whatever remains is subtracted from life (and barrier, where applicable).
 - Life leech, regen, on-hit, on-kill effects fire per their own triggers as part of the same machine.
 
+### Groups
+
+A fight is against a **group**: one or more enemies standing in line, left to right. The content still spawns groups of one; larger ones come with [group-combat-and-skills](docs/plans/group-combat-and-skills.md).
+
+- Every living enemy attacks on its own attack bar, with its full stats.
+- The player's attack hits one enemy: the chosen **target**, or the first living one in the line when none is chosen or the chosen one is dead. Changing target doesn't reset the player's attack bar.
+- Each death credits its own XP and drops. The fight ends when the whole group is dead.
+
 ### Damage formula (per hit)
 
 A hit is computed in this order:
@@ -383,7 +391,7 @@ Leech does not refill barrier — it is life-only (and the parallel rule for man
 
 ### Tick order
 
-The **player acts first** on each tick. Within a tick: player's hit resolves → effects trigger → enemy's hit resolves. This gives the player a slight advantage equivalent to one free swing per combat and keeps simulations deterministic.
+The **player acts first** on each tick. Within a tick: player's hit resolves → effects trigger → each living enemy's hit resolves, left to right. An enemy killed by the player's hit doesn't attack that tick. This gives the player a slight advantage equivalent to one free swing per combat and keeps simulations deterministic.
 
 ### Stat caps
 
@@ -404,7 +412,7 @@ Mobs use the same rarity ladder as items, with reduced reach:
 
 ### Between-zone state
 
-HP **persists across zones**. Leaving a zone at low HP means re-entering at low HP — there is no automatic full-heal between fights. Recovery options:
+Entering a zone restores life and barrier to full (`enterZone`). Between fights inside the zone there is no automatic heal. Recovery options:
 
 - **Passive HP regen** ticks out of combat in real time, governed by the same regen stats used in combat. The map is "on the clock" — standing still in the map view actually heals.
 - **Consumables** can be used freely from the status card on the map.

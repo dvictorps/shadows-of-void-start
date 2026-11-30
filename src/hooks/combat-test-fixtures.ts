@@ -27,6 +27,7 @@ export function makeEnemy(
 	};
 	const { scaled: scaledOverrides, ...enemyOverrides } = overrides;
 	return {
+		slot: 0,
 		def,
 		currentHp,
 		currentBarrier: 0,

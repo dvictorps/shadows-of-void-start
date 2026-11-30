@@ -21,6 +21,7 @@ export function useCombatMutations({
 	const recordKill = useSessionedMutation(
 		useMutation(
 			trpc.combat.recordKill.mutationOptions({
+				scope: { id: `record-kill-${characterId}` },
 				onSuccess: ({ character, drops }) => {
 					cache.patchCharacter(character);
 					const bag = cache.zoneBag();

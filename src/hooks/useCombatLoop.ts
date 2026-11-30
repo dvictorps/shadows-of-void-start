@@ -3,6 +3,16 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { bossIntroStageMsFor, findBoss, getBossConfig } from "#/game/bosses";
 import type { CombatPhase } from "#/game/combat/constants";
 import {
+	type EnemyGroup,
+	hasRarity,
+	headlinerOf,
+	isAlive,
+	isCleared,
+	lineUp,
+	pickTarget,
+	withEnemy,
+} from "#/game/combat/group";
+import {
 	type BossIntroStage,
 	type CombatState,
 	derivePhase,
@@ -78,7 +88,13 @@ type Params = {
 	serverCampThresholdsMs: readonly number[];
 	active: boolean;
 	onPlayerDeath: () => void;
+	rollGroup?: GroupRoll;
 };
+
+export type GroupMember = { monsterId: MonsterId; rarity: MonsterRarity };
+type GroupRoll = (member: GroupMember) => readonly GroupMember[];
+
+const ALONE: GroupRoll = (member) => [member];
 
 const VICTORY_DELAY_MS = 800;
 
@@ -110,11 +126,13 @@ export function useCombatLoop({
 	serverCampThresholdsMs,
 	active,
 	onPlayerDeath,
+	rollGroup = ALONE,
 }: Params) {
 	const [state, setState] = useState<CombatState>("searching");
 	const [rareIntroStage, setRareIntroStage] = useState<RareIntroStage>(null);
 	const [bossIntroStage, setBossIntroStage] = useState<BossIntroStage>(null);
-	const [enemy, setEnemy] = useState<Enemy | null>(null);
+	const [enemies, setEnemies] = useState<EnemyGroup>([]);
+	const [targetSlot, setTargetSlot] = useState<number | null>(null);
 	const [warmupDone, setWarmupDone] = useState(
 		() => bossProgressFor(bossNode).warmupDone,
 	);
@@ -131,10 +149,10 @@ export function useCombatLoop({
 	const lastKillWasMinibossRef = useRef(false);
 
 	const stateRef = useRef(state);
-	const enemyRef = useRef<Enemy | null>(enemy);
+	const enemiesRef = useRef<EnemyGroup>(enemies);
 	useLayoutEffect(() => {
 		stateRef.current = state;
-		enemyRef.current = enemy;
+		enemiesRef.current = enemies;
 	});
 
 	const {
@@ -172,8 +190,11 @@ export function useCombatLoop({
 			enterCamp({ characterId, thresholdIndex }).catch(() => {});
 		},
 		onEncounter: (monsterId, rarity) => {
-			const e = spawnMonster(monsterId, rarity);
-			if (e) engageSpawned(e);
+			engageGroup(
+				rollGroup({ monsterId, rarity }).flatMap(
+					(member) => spawnMonster(member.monsterId, member.rarity) ?? [],
+				),
+			);
 		},
 		onExitReached: () => {
 			if (bossNode) {
@@ -181,7 +202,7 @@ export function useCombatLoop({
 				return;
 			}
 			const e = spawnMob(monsterPool, "rare");
-			if (e) engageSpawned(e);
+			if (e) engageGroup([e]);
 		},
 	});
 
@@ -199,8 +220,19 @@ export function useCombatLoop({
 	);
 
 	const updateEnemyForTick = useCallback((next: Enemy) => {
-		enemyRef.current = next;
-		setEnemy(next);
+		enemiesRef.current = withEnemy(enemiesRef.current, next);
+		setEnemies(enemiesRef.current);
+	}, []);
+
+	const commitGroup = useCallback((group: EnemyGroup) => {
+		enemiesRef.current = lineUp(group);
+		setEnemies(enemiesRef.current);
+		setTargetSlot(null);
+	}, []);
+
+	const selectTarget = useCallback((slot: number) => {
+		const chosen = enemiesRef.current.find((e) => e.slot === slot);
+		if (chosen && isAlive(chosen)) setTargetSlot(slot);
 	}, []);
 
 	const restoreToFullRef =
@@ -208,23 +240,32 @@ export function useCombatLoop({
 	const vitalsForKillRef = useRef<() => Vitals | null>(NO_VITALS);
 	const forgetSyncedVitalsRef = useRef<() => void>(NOOP);
 
+	const finishFight = useCallback(
+		(defeated: EnemyGroup) => {
+			stateRef.current = "victory";
+			setState("victory");
+			const isBossKill = hasRarity(defeated, "unique");
+			const endsRoute =
+				isBossKill || (bossNode == null && hasRarity(defeated, "rare"));
+			lastKillWasMinibossRef.current = endsRoute;
+			if (endsRoute) resetForMiniboss();
+			if (!isBossKill) return;
+			const restart = bossProgressFor(bossNode);
+			setWarmupDone(restart.warmupDone);
+			setGauntletFightIndex(restart.gauntletFightIndex);
+		},
+		[bossNode, resetForMiniboss],
+	);
+
 	const resolveKill = useCallback(
 		(killed: Enemy) => {
 			const xpGained = killed.scaled.xpReward;
-			stateRef.current = "victory";
-			setLastKill({ xp: xpGained, potion: false });
-			setState("victory");
+			setLastKill((prev) => ({
+				xp: (prev?.xp ?? 0) + xpGained,
+				potion: prev?.potion ?? false,
+			}));
 			playKillSfx(killed);
-			const inBossNode = bossNode != null;
-			const isMinibossKill = killed.rarity === "rare" && !inBossNode;
-			const isBossKill = killed.rarity === "unique";
-			lastKillWasMinibossRef.current = isMinibossKill || isBossKill;
-			if (isMinibossKill || isBossKill) resetForMiniboss();
-			if (isBossKill) {
-				const restart = bossProgressFor(bossNode);
-				setWarmupDone(restart.warmupDone);
-				setGauntletFightIndex(restart.gauntletFightIndex);
-			}
+			if (isCleared(enemiesRef.current)) finishFight(enemiesRef.current);
 			const vitals = vitalsForKillRef.current();
 			void (async () => {
 				try {
@@ -241,14 +282,14 @@ export function useCombatLoop({
 						barrierApi.restoreToFull(result.newMaxBarrier);
 					}
 					if (result.potionDropped) {
-						setLastKill({ xp: xpGained, potion: true });
+						setLastKill((prev) => prev && { ...prev, potion: true });
 					}
 				} catch {
 					forgetSyncedVitalsRef.current();
 				}
 			})();
 		},
-		[bossNode, characterId, recordKill, resetForMiniboss, barrierApi],
+		[characterId, recordKill, finishFight, barrierApi],
 	);
 
 	const {
@@ -261,7 +302,8 @@ export function useCombatLoop({
 	} = useCombatTick({
 		active,
 		isEngaged: state === "engaged",
-		enemy,
+		enemies,
+		targetSlot,
 		stats,
 		initialHp,
 		potions,
@@ -283,8 +325,7 @@ export function useCombatLoop({
 		(nextBossNode: BossNodeConfig | null) => {
 			pendingIncenseRef.current = false;
 			lastKillWasMinibossRef.current = false;
-			enemyRef.current = null;
-			setEnemy(null);
+			commitGroup([]);
 			setLastKill(null);
 			setRareIntroStage(null);
 			setBossIntroStage(null);
@@ -296,7 +337,7 @@ export function useCombatLoop({
 			startScheduleVisit();
 			startTickVisit();
 		},
-		[startScheduleVisit, startTickVisit],
+		[commitGroup, startScheduleVisit, startTickVisit],
 	);
 
 	const dismissCamp = useCallback(() => {
@@ -316,11 +357,7 @@ export function useCombatLoop({
 			s === "miniboss_victory"
 		)
 			return;
-		if (
-			s === "engaged" &&
-			(enemyRef.current?.rarity === "rare" ||
-				enemyRef.current?.rarity === "unique")
-		)
+		if (s === "engaged" && hasRarity(enemiesRef.current, "rare", "unique"))
 			return;
 		if (isAmbushPackActive()) return;
 
@@ -359,6 +396,7 @@ export function useCombatLoop({
 		const mods = rollMonsterMods(modCountForRarity(rarity));
 		const scaled = applyMonsterMods(baseScaled, mods);
 		return {
+			slot: 0,
 			def,
 			currentHp: scaled.hp,
 			currentBarrier: scaled.barrier,
@@ -374,14 +412,10 @@ export function useCombatLoop({
 		};
 	}
 
-	function commitEnemy(e: Enemy) {
-		enemyRef.current = e;
-		setEnemy(e);
-	}
-
-	function engageSpawned(e: Enemy) {
-		commitEnemy(e);
-		if (e.rarity === "rare") {
+	function engageGroup(group: EnemyGroup) {
+		if (group.length === 0) return;
+		commitGroup(group);
+		if (hasRarity(group, "rare")) {
 			setRareIntroStage("sprite");
 			stateRef.current = "rare_intro";
 			setState("rare_intro");
@@ -400,7 +434,7 @@ export function useCombatLoop({
 			if (gauntletFightIndex !== null) {
 				const e = spawnMob(bossNode.gauntlet.monsterPool, "rare");
 				if (!e) return;
-				commitEnemy(e);
+				commitGroup([e]);
 				setRareIntroStage("sprite");
 				stateRef.current = "rare_intro";
 				setState("rare_intro");
@@ -410,6 +444,7 @@ export function useCombatLoop({
 			if (!boss) return;
 			const scaled = scaleMonsterStats(boss.template, boss.level);
 			const bossEnemy: Enemy = {
+				slot: 0,
 				def: boss.template,
 				currentHp: scaled.hp,
 				currentBarrier: scaled.barrier,
@@ -419,7 +454,7 @@ export function useCombatLoop({
 				scaled,
 				nameSeed: { primary: 0, secondary: 0, epithet: 0 },
 			};
-			commitEnemy(bossEnemy);
+			commitGroup([bossEnemy]);
 			setBossIntroStage("sprite");
 			stateRef.current = "boss_intro";
 			setState("boss_intro");
@@ -442,20 +477,19 @@ export function useCombatLoop({
 	useStageCascade(
 		active && state === "boss_intro",
 		bossIntroStage,
-		bossIntroStageMsFor(enemy),
+		bossIntroStageMsFor(headlinerOf(enemies)),
 		setBossIntroStage,
 		engage,
 	);
 
 	useDelay(active && state === "victory", VICTORY_DELAY_MS, () => {
-		const killedEnemy = enemyRef.current;
-		enemyRef.current = null;
-		setEnemy(null);
+		const defeated = enemiesRef.current;
+		commitGroup([]);
 		setLastKill(null);
 		if (
 			bossNode &&
 			gauntletFightIndex !== null &&
-			killedEnemy?.rarity === "rare"
+			hasRarity(defeated, "rare")
 		) {
 			const nextIndex = gauntletFightIndex + 1;
 			setGauntletFightIndex(
@@ -486,11 +520,16 @@ export function useCombatLoop({
 		exitCampMutation({ characterId }).catch(() => {});
 	}, [characterId, exitCampMutation]);
 
+	const target = pickTarget(enemies, targetSlot);
+
 	return {
 		state,
 		rareIntroStage,
 		bossIntroStage,
-		enemy,
+		enemies,
+		targetSlot: target?.slot ?? null,
+		selectTarget,
+		enemy: (state === "engaged" ? target : null) ?? headlinerOf(enemies),
 		playerHp,
 		potions,
 		incense,

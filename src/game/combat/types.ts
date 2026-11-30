@@ -40,6 +40,7 @@ export const BOSS_INTRO_STAGE_MS_DEFAULT = {
 } satisfies Record<Exclude<BossIntroStage, null>, number>;
 
 export type Enemy = {
+	slot: number;
 	def: MonsterDefinition;
 	currentHp: number;
 	currentBarrier: number;

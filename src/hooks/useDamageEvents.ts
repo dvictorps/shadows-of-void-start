@@ -6,6 +6,7 @@ export type DamageEvent = {
 	id: string;
 	amount: number;
 	target: "player" | "enemy";
+	enemySlot?: number;
 	isCrit?: boolean;
 	isMiss?: boolean;
 	isBlocked?: boolean;
