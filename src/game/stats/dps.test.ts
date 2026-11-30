@@ -34,6 +34,8 @@ function makeStats(
 		resistances: { cold: 0, fire: 0, lightning: 0, void: 0 },
 		path: "attack",
 		tickRate: 1,
+		skills: [],
+		spellLevels: { fire: 0, cold: 0, lightning: 0 },
 		swings: [makeSwing()],
 		increased: {
 			physical: 0,

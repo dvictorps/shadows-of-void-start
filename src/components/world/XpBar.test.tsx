@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { narrow } from "#/components/dom-test-utils";
 import { m } from "#/paraglide/messages";
 
-import { XpBar, type XpBarSize } from "./XpBar";
+import { XpBar } from "./XpBar";
 
 afterEach(cleanup);
 
@@ -17,7 +17,7 @@ const label = (xp: number, xpNeeded: number) =>
 
 describe("XpBar", () => {
 	it("labels the bar and reports its values", () => {
-		render(<XpBar xp={30} xpNeeded={120} size="md" />);
+		render(<XpBar xp={30} xpNeeded={120} />);
 		expect(label(30, 120)).toBeTruthy();
 		expect(bar().getAttribute("aria-valuenow")).toBe("30");
 		expect(bar().getAttribute("aria-valuemin")).toBe("0");
@@ -26,21 +26,12 @@ describe("XpBar", () => {
 	});
 
 	it("clamps the fill at full", () => {
-		render(<XpBar xp={500} xpNeeded={100} size="hud" />);
+		render(<XpBar xp={500} xpNeeded={100} />);
 		expect(fill().style.width).toBe("100%");
 	});
 
 	it("draws empty when nothing is needed", () => {
-		render(<XpBar xp={10} xpNeeded={0} size="hud" />);
+		render(<XpBar xp={10} xpNeeded={0} />);
 		expect(fill().style.width).toBe("0%");
-	});
-
-	it.each<[XpBarSize, string, string]>([
-		["hud", "text-[10px]", "h-3"],
-		["md", "text-sm", "h-2"],
-	])("size %s: label %s, track %s", (size, labelClass, trackClass) => {
-		render(<XpBar xp={1} xpNeeded={2} size={size} />);
-		expect(label(1, 2).className).toContain(labelClass);
-		expect(bar().className).toContain(trackClass);
 	});
 });

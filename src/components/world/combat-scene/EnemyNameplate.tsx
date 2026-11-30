@@ -5,7 +5,7 @@ import type { MonsterRarity } from "#/game/monsters";
 import type { Enemy } from "#/hooks/useCombatLoop";
 import { m } from "#/paraglide/messages";
 
-import { type IntroStages, isStagedEnemy, nameplateVisible } from "./reveal";
+import { isStagedEnemy } from "./reveal";
 
 const RARITY_NAMEPLATE_COLOR = {
 	normal: "#ffffff",
@@ -25,36 +25,13 @@ export default function EnemyNameplate({
 	enemy,
 	displayName,
 	bossConfig,
-	stages,
-}: {
-	enemy: Enemy | null;
-	displayName: string;
-	bossConfig: BossConfig | null;
-	stages: IntroStages;
-}) {
-	return (
-		<div className="flex h-[120px] flex-col items-center gap-1 px-6 pt-14">
-			{enemy && (
-				<Nameplate
-					enemy={enemy}
-					displayName={displayName}
-					bossConfig={bossConfig}
-					visible={nameplateVisible(stages)}
-				/>
-			)}
-		</div>
-	);
-}
-
-function Nameplate({
-	enemy,
-	displayName,
-	bossConfig,
+	crowded,
 	visible,
 }: {
 	enemy: Enemy;
 	displayName: string;
 	bossConfig: BossConfig | null;
+	crowded: boolean;
 	visible: boolean;
 }) {
 	const color =
@@ -63,7 +40,7 @@ function Nameplate({
 		bossConfig?.nameplateShadow ?? RARITY_NAMEPLATE_SHADOW[enemy.rarity];
 	return (
 		<motion.div
-			className="flex flex-col items-center gap-1"
+			className="flex flex-col items-center gap-1 whitespace-nowrap text-center"
 			initial={{ opacity: 0, y: 8 }}
 			animate={{ opacity: visible ? 1 : 0, y: visible ? 0 : 8 }}
 			transition={{
@@ -73,7 +50,7 @@ function Nameplate({
 			}}
 		>
 			<div
-				className="display-title text-4xl uppercase tracking-[0.15em]"
+				className={`display-title uppercase ${crowded ? "max-w-72 whitespace-normal text-2xl tracking-wider" : "text-4xl tracking-[0.15em]"}`}
 				style={{ color, textShadow: shadow }}
 			>
 				{displayName}

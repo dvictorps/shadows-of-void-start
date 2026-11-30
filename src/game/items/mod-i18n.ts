@@ -85,6 +85,10 @@ export const PT_EXPLICIT_FORMATTERS = {
 	globalAttackSpeedIncrease: (m) => `+${m.value}% de Velocidade de Ataque`,
 	globalCastSpeedIncrease: (m) => `+${m.value}% de Velocidade de Conjuração`,
 
+	fireSpellLevelFlat: (m) => `+${m.value} ao Nível das Magias de Fogo`,
+	coldSpellLevelFlat: (m) => `+${m.value} ao Nível das Magias de Frio`,
+	lightningSpellLevelFlat: (m) => `+${m.value} ao Nível das Magias de Raio`,
+
 	globalCriticalChanceIncrease: (m) => `+${m.value}% de Chance Crítica`,
 	criticalStrikeMultiplierFlat: (m) => `+${m.value}% de Multiplicador Crítico`,
 

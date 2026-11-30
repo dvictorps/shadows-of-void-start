@@ -13,7 +13,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 5,
 			maxDamage: 11,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -37,7 +37,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 6,
 			maxDamage: 14,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -61,7 +61,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 8,
 			maxDamage: 18,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -85,7 +85,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 11,
 			maxDamage: 25,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -109,7 +109,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 15,
 			maxDamage: 33,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -133,7 +133,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 30,
 			maxDamage: 66,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -157,7 +157,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 34,
 			maxDamage: 74,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -181,7 +181,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 38,
 			maxDamage: 83,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -205,7 +205,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 42,
 			maxDamage: 92,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -229,7 +229,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 46,
 			maxDamage: 100,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -253,7 +253,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 51,
 			maxDamage: 110,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -277,7 +277,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 55,
 			maxDamage: 120,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -301,7 +301,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 60,
 			maxDamage: 130,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -325,7 +325,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 65,
 			maxDamage: 140,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -349,7 +349,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 70,
 			maxDamage: 150,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -373,7 +373,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 74,
 			maxDamage: 158,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -397,7 +397,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 78,
 			maxDamage: 165,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -421,7 +421,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 82,
 			maxDamage: 173,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -445,7 +445,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 86,
 			maxDamage: 180,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -469,7 +469,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 90,
 			maxDamage: 188,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{
@@ -493,7 +493,7 @@ export const SWORD_TEMPLATES: EquipmentTemplate[] = [
 			minDamage: 95,
 			maxDamage: 195,
 			attackSpeed: 1.5,
-			criticalChance: 5,
+			criticalChance: 6,
 		},
 		implicits: [
 			{

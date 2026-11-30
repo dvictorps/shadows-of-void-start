@@ -20,7 +20,6 @@ const PLAN: ZoneEncounterPlan = {
 	ambushes: {
 		fractions: [0.4, 0.8],
 		packSize: { min: 3, max: 4 },
-		gapWithinPackMs: 800,
 		magicChance: 0.5,
 	},
 };
@@ -52,6 +51,11 @@ describe("maxPacedKills", () => {
 
 	it("allows only the ambushes and one spawn at the start of a visit", () => {
 		expect(maxPacedKills(PLAN, 0)).toBe(9);
+	});
+
+	it("counts both enemies of every regular encounter where pairs can spawn", () => {
+		const pairs = { ...PLAN, pairChance: 0.2 };
+		expect(maxPacedKills(pairs, 15_000)).toBe((10 + 1) * 2 + 8);
 	});
 
 	it("adds nothing for ambushes in a zone without them", () => {

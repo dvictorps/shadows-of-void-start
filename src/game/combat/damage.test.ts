@@ -26,6 +26,8 @@ function statsAttack(
 		resistances: { cold: 0, fire: 0, lightning: 0, void: 0 },
 		path: "attack",
 		tickRate: 1,
+		skills: [],
+		spellLevels: { fire: 0, cold: 0, lightning: 0 },
 		swings: [],
 		increased: {
 			physical: 0,
@@ -132,6 +134,34 @@ describe("rollPlayerSwing", () => {
 		});
 		expect(result.isMiss).toBe(true);
 		expect(result.amount).toBe(0);
+	});
+
+	it("melee increased doesn't reach a bow", () => {
+		const stats = statsAttack({
+			increased: { ...statsAttack().increased, melee: 100 },
+		});
+		const hit = (weaponType: "sword" | "bow") =>
+			rollPlayerSwing({
+				swing: swing({ weaponType, physicalDamage: { min: 50, max: 50 } }),
+				stats,
+				defender: dummyDefender,
+				rng: rngFromUnit(() => 0.5),
+			}).amount;
+		expect(hit("sword")).toBe(100);
+		expect(hit("bow")).toBe(50);
+	});
+
+	it("applies a skill's multiplier and guaranteed crit", () => {
+		const result = rollPlayerSwing({
+			swing: swing({ physicalDamage: { min: 100, max: 100 } }),
+			stats: statsAttack(),
+			defender: dummyDefender,
+			multiplier: 0.5,
+			alwaysCrit: true,
+			rng: rngFromUnit(() => 0.9),
+		});
+		expect(result.isCrit).toBe(true);
+		expect(result.amount).toBe(75);
 	});
 
 	it("spell path always lands — accuracy/evasion gate bypassed", () => {

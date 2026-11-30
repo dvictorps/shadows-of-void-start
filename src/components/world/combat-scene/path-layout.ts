@@ -153,11 +153,6 @@ export function rollPathLayout(target: number, rng: Rng): PathLayout {
 
 const clamp01 = (fraction: number) => Math.min(1, Math.max(0, fraction));
 
-export function cellIndexAt(layout: PathLayout, fraction: number): number {
-	const last = layout.cells.length - 1;
-	return Math.round(clamp01(fraction) * last);
-}
-
 export function pointAt(layout: PathLayout, fraction: number): PathCell {
 	const last = layout.cells.length - 1;
 	const position = clamp01(fraction) * last;

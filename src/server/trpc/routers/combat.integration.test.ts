@@ -439,7 +439,7 @@ describe("combat", () => {
 		expect(
 			await account.caller.combat.enterCamp({ ...hero, thresholdIndex: 0 }),
 		).toEqual({
-			inCamp: true,
+			atSafeZone: true,
 		});
 		await account.caller.combat.exitCamp(hero);
 		await expectServerError(
@@ -484,21 +484,23 @@ describe("combat", () => {
 		expect(await account.caller.characters.list()).toEqual([]);
 	});
 
-	it("switches the mage element with a cooldown", async () => {
+	it("camps at a Safe Zone by spending a kit, and nowhere else", async () => {
 		const account = await createAccount();
-		const mage = await createPlayableCharacter(account, "mage");
-		const warrior = await createPlayableCharacter(account);
-		await account.caller.combat.switchElement({ ...mage, element: "cold" });
+		const hero = await createPlayableCharacter(account);
+		await enterZone(account, hero);
+		await patchCharacter(hero.characterId, { campKits: 1, hpCurrent: 1 });
 		await expectServerError(
-			account.caller.combat.switchElement({ ...mage, element: "lightning" }),
-			"Element switch on cooldown",
+			account.caller.combat.spendCampKit(hero),
+			"Not at a Safe Zone",
 		);
+		await patchCharacter(hero.characterId, { atSafeZone: true });
+		await account.caller.combat.spendCampKit(hero);
+		const row = await readCharacter(hero.characterId);
+		expect(row.campKits).toBe(0);
+		expect(row.hpCurrent).toBe(row.cachedMaxLife);
 		await expectServerError(
-			account.caller.combat.switchElement({ ...warrior, element: "cold" }),
-			"Only mages can switch elements",
-		);
-		expect((await readCharacter(mage.characterId)).selectedElement).toBe(
-			"cold",
+			account.caller.combat.spendCampKit(hero),
+			"No camping kit to use",
 		);
 	});
 

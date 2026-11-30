@@ -7,10 +7,6 @@ import type { Act, WorldNode, WorldViewMode } from "./types";
 const CONSUMABLE_HINTS = {
 	potion: m.consumable_desc_potion,
 	teleport: m.consumable_desc_teleport,
-	incense: m.incense_hint,
-	element_fire: m.element_desc_fire,
-	element_cold: m.element_desc_cold,
-	element_lightning: m.element_desc_lightning,
 } satisfies Record<string, () => string>;
 
 export type ConsumableHint = keyof typeof CONSUMABLE_HINTS;

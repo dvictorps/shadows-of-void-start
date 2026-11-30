@@ -1,17 +1,13 @@
 import { m } from "#/paraglide/messages";
 
-import { attunementLevelBonus } from "../classes/attunement";
-import type {
-	CharacterClassDefinition,
-	CharacterClassId,
-} from "../classes/types";
+import type { CharacterClassDefinition } from "../classes/types";
 import {
-	BASE_CAST_SPEED,
 	BASE_CRIT_MULTIPLIER,
 	CRIT_CHANCE_CAP,
 	CRIT_CHANCE_FLOOR,
 	DUAL_WIELD_AS_MORE_MULT,
 	DUAL_WIELD_BLOCK_CHANCE_BONUS,
+	MANA_REGEN_FRACTION_PER_SECOND,
 } from "../combat/constants";
 import { isBow, isQuiver, isWeapon } from "../items/equipment";
 import {
@@ -20,16 +16,18 @@ import {
 	type GeneratedItem,
 	type RolledMod,
 } from "../items/types";
+import { CASTER_WEAPON, isCasterWeapon } from "../skills/data";
+import { arcaneDart, buildSkillProfiles } from "../skills/profile";
 import { hasOwnKey } from "../typed-object";
 import type {
 	ComputedCharacterStats,
 	EquippedItem,
 	IncreasedPools,
-	SelectableElement,
 	StatEngineInput,
 	SwingProfile,
 } from "./types";
 
+const DEFAULT_MANA = { base: 60, perLevel: 1 };
 const RESISTANCE_CAP = 75;
 const BLOCK_CHANCE_CAP = 75;
 const ARMOR_REDUCTION_CAP = 85;
@@ -51,7 +49,6 @@ const ATTACK_WEAPONS = new Set([
 	"twoHandedAxe",
 	"bow",
 ]);
-const CASTER_WEAPONS = new Set(["wand", "staff"]);
 
 function blankStats(): ComputedCharacterStats {
 	return {
@@ -70,6 +67,8 @@ function blankStats(): ComputedCharacterStats {
 		path: "unarmed",
 		tickRate: 0,
 		swings: [],
+		skills: [],
+		spellLevels: { fire: 0, cold: 0, lightning: 0 },
 		increased: blankIncreased(),
 		bonusCritMultiplier: 0,
 		movementSpeed: 0,
@@ -214,6 +213,16 @@ const MOD_APPLIERS = {
 	},
 	globalSpellDamageIncrease: (s, _p, v) => {
 		s.increased.spell += v;
+	},
+
+	fireSpellLevelFlat: (s, _p, v) => {
+		s.spellLevels.fire += v;
+	},
+	coldSpellLevelFlat: (s, _p, v) => {
+		s.spellLevels.cold += v;
+	},
+	lightningSpellLevelFlat: (s, _p, v) => {
+		s.spellLevels.lightning += v;
 	},
 
 	globalAttackSpeedIncrease: (s, _p, v) => {
@@ -373,103 +382,54 @@ function foldGlobalDefenseIncreases(
 
 function determinePath(
 	mainHand: GeneratedItem | null,
-	classId: CharacterClassId | undefined,
 ): "attack" | "spell" | "unarmed" {
 	if (!mainHand) return "unarmed";
 	const wt = mainHand.weaponType;
 	if (!wt) return "unarmed";
-	if (CASTER_WEAPONS.has(wt) && classId === "mage") return "spell";
-	return "attack";
-}
-
-const ELEMENT_DISPLAY_NAME = {
-	fire: "Fire",
-	cold: "Cold",
-	lightning: "Lightning",
-} satisfies Record<SelectableElement, string>;
-
-interface BuildSwingOptions {
-	selectedElement?: SelectableElement;
-	level?: number;
+	return isCasterWeapon(wt) ? "spell" : "attack";
 }
 
 function buildSwing(
 	item: GeneratedItem,
 	source: "mainHand" | "offHand",
 	gearFlat: GearFlatDamage,
-	path: "attack" | "spell",
-	options?: BuildSwingOptions,
+	level: number,
 ): SwingProfile {
 	const cs = item.computedStats;
-	const baseAS =
-		path === "attack"
-			? (cs?.attackSpeed ??
-				item.baseStats.attackSpeed ??
-				DEFAULT_WEAPON_ATTACK_SPEED)
-			: BASE_CAST_SPEED;
-	return {
+	const weaponType = item.weaponType ?? "sword";
+	const base = {
 		source,
 		itemId: item.id,
-		weaponType: item.weaponType ?? "sword",
-		...swingDamage(item, gearFlat, path, options),
+		weaponType,
 		baseCritChance:
 			cs?.criticalChance ??
 			item.baseStats.criticalChance ??
 			DEFAULT_WEAPON_CRIT_CHANCE,
-		baseAttackSpeed: baseAS,
 	};
-}
-
-function swingDamage(
-	item: GeneratedItem,
-	gearFlat: GearFlatDamage,
-	path: "attack" | "spell",
-	options?: BuildSwingOptions,
-): Pick<SwingProfile, "physicalDamage" | "elementalDamage"> {
-	const cs = item.computedStats;
-	const physBase = cs?.physicalDamage ?? {
+	const weaponElem = cs?.elementalDamage ?? [];
+	if (isCasterWeapon(weaponType)) {
+		return {
+			...base,
+			...arcaneDart(weaponType, level, weaponElem),
+			baseAttackSpeed: CASTER_WEAPON[weaponType].castSpeed,
+		};
+	}
+	const physical = cs?.physicalDamage ?? {
 		min: item.baseStats.minDamage ?? 1,
 		max: item.baseStats.maxDamage ?? 1,
 	};
-	const weaponElem = cs?.elementalDamage ?? [];
-	if (path === "attack") {
-		return {
-			physicalDamage: {
-				min: physBase.min + gearFlat.physical,
-				max: physBase.max + gearFlat.physical,
-			},
-			elementalDamage: addGearFlatToElements(weaponElem, gearFlat),
-		};
-	}
-	const elem = weaponElem.map((e) => ({ ...e }));
-	if (!options?.selectedElement) {
-		return { physicalDamage: { ...physBase }, elementalDamage: elem };
-	}
-	convertToElement(
-		physBase,
-		elem,
-		ELEMENT_DISPLAY_NAME[options.selectedElement],
-		options.level ?? 1,
-	);
-	return { physicalDamage: { min: 0, max: 0 }, elementalDamage: elem };
-}
-
-function convertToElement(
-	phys: SwingProfile["physicalDamage"],
-	elem: SwingProfile["elementalDamage"],
-	elementName: string,
-	level: number,
-): void {
-	const bonus = attunementLevelBonus(level);
-	const convertedMin = phys.min + bonus.min;
-	const convertedMax = phys.max + bonus.max;
-	const existing = elem.find((e) => e.element === elementName);
-	if (existing) {
-		existing.min += convertedMin;
-		existing.max += convertedMax;
-	} else {
-		elem.push({ element: elementName, min: convertedMin, max: convertedMax });
-	}
+	return {
+		...base,
+		physicalDamage: {
+			min: physical.min + gearFlat.physical,
+			max: physical.max + gearFlat.physical,
+		},
+		elementalDamage: addGearFlatToElements(weaponElem, gearFlat),
+		baseAttackSpeed:
+			cs?.attackSpeed ??
+			item.baseStats.attackSpeed ??
+			DEFAULT_WEAPON_ATTACK_SPEED,
+	};
 }
 
 function addGearFlatToElements(
@@ -510,6 +470,10 @@ function applyBase(
 	}
 	const baseHp = classDef?.baseStats.hp ?? 50;
 	stats.maxLife += baseHp + Math.max(0, level - 1) * 10;
+	const mana = classDef?.baseStats.mana ?? DEFAULT_MANA;
+	stats.maxMana += Math.round(
+		mana.base + Math.max(0, level - 1) * mana.perLevel,
+	);
 }
 
 function applyCaps(stats: ComputedCharacterStats): void {
@@ -556,19 +520,14 @@ function buildSwings(
 	offHand: GeneratedItem | null,
 	isAttackDW: boolean,
 	gearFlat: GearFlatDamage,
-	spellOpts: BuildSwingOptions,
+	level: number,
 ): SwingProfile[] {
-	if (!mainHand) return [];
-	if (path === "attack") {
-		const main = buildSwing(mainHand, "mainHand", gearFlat, "attack");
-		return isAttackDW && offHand
-			? [main, buildSwing(offHand, "offHand", gearFlat, "attack")]
-			: [main];
-	}
-	if (path !== "spell") return [];
-	const main = buildSwing(mainHand, "mainHand", gearFlat, "spell", spellOpts);
-	return offHand?.weaponType === "wand"
-		? [main, buildSwing(offHand, "offHand", gearFlat, "spell", spellOpts)]
+	if (!mainHand || path === "unarmed") return [];
+	const main = buildSwing(mainHand, "mainHand", gearFlat, level);
+	const swingsOffHand =
+		path === "attack" ? isAttackDW : offHand?.weaponType === "wand";
+	return swingsOffHand && offHand
+		? [main, buildSwing(offHand, "offHand", gearFlat, level)]
 		: [main];
 }
 
@@ -602,7 +561,7 @@ function computeOnce(
 
 	const mainHand = live.find((eq) => eq.slot === "weapon")?.item ?? null;
 	const offHand = live.find((eq) => eq.slot === "offhand")?.item ?? null;
-	stats.path = determinePath(mainHand, input.classDef?.id);
+	stats.path = determinePath(mainHand);
 	const offHandType = offHand?.weaponType;
 	const isAttackDW =
 		stats.path === "attack" &&
@@ -626,11 +585,14 @@ function computeOnce(
 		offHand,
 		isAttackDW,
 		gearFlat,
-		{
-			selectedElement: input.selectedElement,
-			level: input.level,
-		},
+		input.level,
 	);
+	stats.skills = buildSkillProfiles(
+		stats.swings.at(0),
+		input.level,
+		stats.spellLevels,
+	);
+	stats.manaRegen += stats.maxMana * MANA_REGEN_FRACTION_PER_SECOND;
 	stats.tickRate = tickRateFor(stats, isAttackDW);
 
 	return stats;

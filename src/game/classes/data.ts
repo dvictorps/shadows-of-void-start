@@ -11,6 +11,7 @@ export const CLASS_DEFINITIONS = {
 		baseStats: {
 			hp: 70,
 			barrier: 0,
+			mana: { base: 60, perLevel: 1 },
 			attributes: { strength: 10, dexterity: 5, intelligence: 5 },
 		},
 	},
@@ -23,6 +24,7 @@ export const CLASS_DEFINITIONS = {
 		baseStats: {
 			hp: 75,
 			barrier: 0,
+			mana: { base: 80, perLevel: 1.5 },
 			attributes: { strength: 5, dexterity: 10, intelligence: 5 },
 		},
 	},
@@ -35,6 +37,7 @@ export const CLASS_DEFINITIONS = {
 		baseStats: {
 			hp: 50,
 			barrier: 20,
+			mana: { base: 120, perLevel: 2 },
 			attributes: { strength: 5, dexterity: 5, intelligence: 10 },
 		},
 	},

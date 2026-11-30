@@ -26,7 +26,6 @@ export function isNodeAccessible(
 export type {
 	Act,
 	BossNodeConfig,
-	CampSource,
 	NodeKind,
 	WorldNode,
 	WorldViewMode,

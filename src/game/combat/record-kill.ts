@@ -14,11 +14,7 @@ import { ACT_1, findNode } from "../world/index";
 import type { WorldNode } from "../world/types";
 import type { Decision } from "../world/zone-actions";
 import { type ZoneContext, zoneContextFor } from "../world/zone-context";
-import {
-	ETHEREAL_INCENSE_DROP_CHANCE,
-	MAX_POTIONS,
-	POTION_DROP_CHANCE,
-} from "./constants";
+import { MAX_POTIONS, POTION_DROP_CHANCE } from "./constants";
 import { classifyKill, resolveZoneProgress, tallyBossKill } from "./kill";
 
 export interface KillTarget {
@@ -80,7 +76,7 @@ export interface KillCharacter {
 	gauntletKills: number;
 	inCamp: boolean;
 	potions: number;
-	etherealIncense: number;
+	atSafeZone: boolean;
 	completedZones: string[];
 	bossKillCounts: Partial<Record<BossId, number>>;
 	totalBossKills: number;
@@ -103,7 +99,7 @@ export interface KillUpdate {
 	bossKillCounts?: Partial<Record<BossId, number>>;
 	totalBossKills?: number;
 	potions?: number;
-	etherealIncense?: number;
+	atSafeZone?: boolean;
 	cachedMaxLife?: number;
 	cachedMaxBarrier?: number;
 	cachedMagicFind?: number;
@@ -116,7 +112,6 @@ export interface KillOutcome {
 	xpGained: number;
 	levelsGained: number;
 	potionDropped: boolean;
-	incenseDropped: boolean;
 	newMaxLife: number | undefined;
 	newMaxBarrier: number | undefined;
 }
@@ -186,6 +181,7 @@ export function resolveKill(params: {
 		zoneKind: zone?.kind,
 		prevZoneKills: character.currentZoneKills,
 		prevInCamp: character.inCamp,
+		companionsCanSpawn: (zone?.encounterPlan?.minibossCompanionChance ?? 0) > 0,
 	});
 	const update: KillUpdate = {
 		xp: gain.xp,
@@ -193,6 +189,7 @@ export function resolveKill(params: {
 	};
 	if (gain.level !== character.level) update.level = gain.level;
 	if (progress.inCamp !== undefined) update.inCamp = progress.inCamp;
+	if (character.atSafeZone) update.atSafeZone = false;
 	if (kill.isBossNodeRareKill) {
 		update.gauntletKills = character.gauntletKills + 1;
 	}
@@ -223,8 +220,6 @@ export function resolveKill(params: {
 	const potionDropped =
 		character.potions < MAX_POTIONS && rng.unit() < POTION_DROP_CHANCE;
 	if (potionDropped) update.potions = character.potions + 1;
-	const incenseDropped = rng.unit() < ETHEREAL_INCENSE_DROP_CHANCE;
-	if (incenseDropped) update.etherealIncense = character.etherealIncense + 1;
 
 	const drops = character.currentZoneSession
 		? rollKillDrops(
@@ -242,7 +237,6 @@ export function resolveKill(params: {
 		xpGained: target.xpReward,
 		levelsGained: gain.levelsGained,
 		potionDropped,
-		incenseDropped,
 		newMaxLife: levelUpStats?.cachedMaxLife,
 		newMaxBarrier: levelUpStats?.cachedMaxBarrier,
 	};

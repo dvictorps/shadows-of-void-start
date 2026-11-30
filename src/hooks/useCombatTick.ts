@@ -18,14 +18,26 @@ import {
 	rollEnemyAttack,
 	rollPlayerSwing,
 } from "#/game/combat/damage";
+import {
+	type EnemyGroup,
+	isAlive,
+	isCleared,
+	isSameFight,
+	pickTarget,
+	withEnemy,
+} from "#/game/combat/group";
 import type { LeechInstance } from "#/game/combat/leech";
 import { createLeechInstance, tickLeechInstances } from "#/game/combat/leech";
 import type { Enemy } from "#/game/combat/types";
-import type { ComputedCharacterStats } from "#/game/stats/types";
+import { castPattern } from "#/game/skills/cast";
+import type { SkillId } from "#/game/skills/data";
+import type { SkillProfile } from "#/game/skills/profile";
+import type { ComputedCharacterStats, SwingProfile } from "#/game/stats/types";
 import { playPlayerSwingSfx, playSfx } from "#/lib/sfx";
 
 import type { BarrierApi } from "./useBarrier";
 import type { DamageEvent } from "./useDamageEvents";
+import { useSkillResources } from "./useSkillResources";
 import { useTicker } from "./useTicker";
 
 const TICK_INTERVAL_MS = 50;
@@ -40,7 +52,9 @@ export interface Vitals {
 type Params = {
 	active: boolean;
 	isEngaged: boolean;
-	enemy: Enemy | null;
+	enemies: EnemyGroup;
+	targetSlot: number | null;
+	autoCast: ReadonlySet<SkillId>;
 	stats: ComputedCharacterStats;
 	initialHp: number;
 	potions: number;
@@ -61,6 +75,12 @@ export interface CombatTickDeps {
 	playPlayerSwingSfx: typeof playPlayerSwingSfx;
 }
 
+interface Fighter {
+	scaled: Enemy["scaled"];
+	progress: number;
+	barrier: BarrierState;
+}
+
 const DEFAULT_COMBAT_TICK_DEPS = {
 	rollPlayerSwing,
 	rollEnemyAttack,
@@ -71,7 +91,9 @@ const DEFAULT_COMBAT_TICK_DEPS = {
 export function useCombatTick({
 	active,
 	isEngaged,
-	enemy,
+	enemies,
+	targetSlot,
+	autoCast,
 	stats,
 	initialHp,
 	potions,
@@ -94,35 +116,52 @@ export function useCombatTick({
 	const lastSyncedBarrierRef = useRef(barrierApi.barrierRef.current.current);
 	const lastSyncAtRef = useRef(0);
 	const { barrierRef } = barrierApi;
-	const enemyBarrierRef = useRef<BarrierState>(makeBarrierState(0));
 	const leechRef = useRef<LeechInstance[]>([]);
 	const leechHealAccRef = useRef(0);
 	const lastLeechEventRef = useRef(0);
 	const deadRef = useRef(false);
 	const regenAccRef = useRef(0);
 
-	const enemyRef = useRef<Enemy | null>(enemy);
+	const enemiesRef = useRef<EnemyGroup>(enemies);
+	const targetSlotRef = useRef(targetSlot);
 
 	useLayoutEffect(() => {
 		playerHpRef.current = playerHp;
 		initialHpRef.current = initialHp;
-		enemyRef.current = enemy;
+		enemiesRef.current = enemies;
+		targetSlotRef.current = targetSlot;
 	});
 
 	const playerProgressRef = useRef(0);
-	const enemyProgressRef = useRef(0);
+	const fightersRef = useRef<Fighter[]>([]);
 	const nextSwingIndexRef = useRef(0);
 
-	const fightScaledRef = useRef<Enemy["scaled"] | null>(null);
-	const resetForFreshFight = (scaled: Enemy["scaled"]) => {
-		fightScaledRef.current = scaled;
+	const resetForFreshFight = (group: EnemyGroup) => {
+		fightersRef.current = group.map(({ scaled }) => ({
+			scaled,
+			progress: 0,
+			barrier: makeBarrierState(scaled.barrier),
+		}));
 		playerProgressRef.current = 0;
-		enemyProgressRef.current = 0;
 		nextSwingIndexRef.current = 0;
-		enemyBarrierRef.current = makeBarrierState(scaled.barrier);
 		leechHealAccRef.current = 0;
 		lastLeechEventRef.current = 0;
 	};
+
+	const {
+		mana,
+		cooldowns,
+		canCast,
+		pay,
+		refund,
+		gainMana,
+		refillMana,
+		startVisit: startResources,
+	} = useSkillResources({
+		active,
+		maxMana: stats.maxMana,
+		manaRegen: stats.manaRegen,
+	});
 
 	const startVisit = useCallback(() => {
 		setPlayerHp(initialHpRef.current);
@@ -135,7 +174,8 @@ export function useCombatTick({
 		lastLeechEventRef.current = 0;
 		nextSwingIndexRef.current = 0;
 		regenAccRef.current = 0;
-	}, [barrierRef]);
+		startResources();
+	}, [barrierRef, startResources]);
 
 	const activeRef = useRef(active);
 	useEffect(() => {
@@ -156,7 +196,6 @@ export function useCombatTick({
 		activeRef.current = active;
 	}, [active, syncVitals, barrierRef]);
 
-	const enemyAttackSpeed = enemy?.scaled.attackSpeed ?? 1;
 	const tickRate = stats.tickRate || 1;
 	const hasSwings = stats.swings.length > 0;
 
@@ -209,94 +248,194 @@ export function useCombatTick({
 		lastLeechEventRef.current = now;
 	};
 
-	const tickEnemyBarrier = (currentEnemy: Enemy, dt: number) => {
-		if (enemyBarrierRef.current.max <= 0) return;
-		const nextEnemyBarrier = tickBarrier(enemyBarrierRef.current, dt);
-		if (nextEnemyBarrier === enemyBarrierRef.current) return;
-		enemyBarrierRef.current = nextEnemyBarrier;
-		const displayed = Math.floor(currentEnemy.currentBarrier);
-		const displayedNext = Math.floor(nextEnemyBarrier.current);
-		if (displayedNext === displayed) return;
-		const synced: Enemy = {
-			...currentEnemy,
-			currentBarrier: nextEnemyBarrier.current,
-		};
-		enemyRef.current = synced;
-		updateEnemy(synced);
+	const commitEnemy = (next: Enemy) => {
+		enemiesRef.current = withEnemy(enemiesRef.current, next);
+		updateEnemy(next);
 	};
 
-	const applyDamageToEnemy = (amount: number, fallback: Enemy) => {
-		const snapshot = enemyRef.current ?? fallback;
-		let hpDamage = amount;
-		if (enemyBarrierRef.current.current > 0) {
-			const { state: nextEnemyBarrier, lifeOverflow } = damageBarrier(
-				enemyBarrierRef.current,
-				amount,
-			);
-			enemyBarrierRef.current = nextEnemyBarrier;
-			hpDamage = lifeOverflow;
-		}
+	const tickEnemyBarrier = (enemy: Enemy, dt: number) => {
+		const fighter = fightersRef.current[enemy.slot];
+		if (fighter.barrier.max <= 0) return;
+		fighter.barrier = tickBarrier(fighter.barrier, dt);
+		const { current } = fighter.barrier;
+		if (Math.floor(current) === Math.floor(enemy.currentBarrier)) return;
+		commitEnemy({ ...enemy, currentBarrier: current });
+	};
+
+	const applyDamageToEnemy = (amount: number, slot: number) => {
+		const fighter = fightersRef.current[slot];
+		const { state: barrier, lifeOverflow } = damageBarrier(
+			fighter.barrier,
+			amount,
+		);
+		fighter.barrier = barrier;
+		const snapshot = enemiesRef.current[slot];
 		const updated: Enemy = {
 			...snapshot,
-			currentHp: Math.max(0, snapshot.currentHp - hpDamage),
-			currentBarrier: enemyBarrierRef.current.current,
+			currentHp: Math.max(0, snapshot.currentHp - lifeOverflow),
+			currentBarrier: barrier.current,
 		};
-		enemyRef.current = updated;
-		updateEnemy(updated);
-		return { updated, hpDamage };
+		commitEnemy(updated);
+		const overkill = Math.max(0, lifeOverflow - snapshot.currentHp);
+		return { updated, hpDamage: lifeOverflow, overkill };
 	};
 
 	const killIfDead = (updated: Enemy) => {
-		if (updated.currentHp > 0) return false;
+		if (isAlive(updated)) return;
 		applyHeal(stats.lifeOnKill);
+		gainMana(stats.manaOnKill);
 		resolveKill(updated);
-		return true;
 	};
 
-	const playerSwingTurn = (currentEnemy: Enemy) => {
+	const rollAgainst = (
+		slot: number,
+		swing: SwingProfile,
+		extra: { multiplier?: number; alwaysCrit?: boolean } = {},
+	) => {
+		const enemy = enemiesRef.current[slot];
+		return deps.rollPlayerSwing({
+			swing,
+			stats,
+			defender: {
+				armor: enemy.scaled.armor,
+				evasion: enemy.scaled.evasion,
+				accuracy: enemy.scaled.accuracy,
+				level: enemy.level,
+				resistances: enemy.scaled.resistances,
+			},
+			...extra,
+		});
+	};
+
+	const pushMiss = (slot: number) => {
+		pushEvent({
+			amount: 0,
+			target: "enemy",
+			enemySlot: slot,
+			isCrit: false,
+			isMiss: true,
+		});
+		deps.playSfx("combat/errarHit.wav", {
+			volume: 0.25,
+			pitchVariance: 0.1,
+			exclusive: true,
+		});
+	};
+
+	const leechFrom = (physical: number) => {
+		if (stats.lifeLeechPercent <= 0 || physical <= 0) return;
+		const inst = createLeechInstance(physical, stats.lifeLeechPercent);
+		if (inst) leechRef.current.push(inst);
+	};
+
+	const applyOnHit = () => {
+		applyHeal(stats.lifeGainOnHit);
+		gainMana(stats.manaGainOnHit);
+	};
+
+	const playerSwingTurn = ({ slot }: Enemy) => {
 		const swing = stats.swings[nextSwingIndexRef.current % stats.swings.length];
 		nextSwingIndexRef.current =
 			(nextSwingIndexRef.current + 1) % stats.swings.length;
 
-		const result = deps.rollPlayerSwing({
-			swing,
-			stats,
-			defender: {
-				armor: currentEnemy.scaled.armor,
-				evasion: currentEnemy.scaled.evasion,
-				accuracy: currentEnemy.scaled.accuracy,
-				level: currentEnemy.level,
-				resistances: currentEnemy.scaled.resistances,
-			},
-		});
-
+		const result = rollAgainst(slot, swing);
 		if (result.isMiss || result.amount <= 0) {
-			pushEvent({ amount: 0, target: "enemy", isCrit: false, isMiss: true });
-			deps.playSfx("combat/errarHit.wav", {
-				volume: 0.25,
-				pitchVariance: 0.1,
-				exclusive: true,
-			});
-			return false;
+			pushMiss(slot);
+			return;
 		}
 
-		const { updated } = applyDamageToEnemy(result.amount, currentEnemy);
+		const { updated } = applyDamageToEnemy(result.amount, slot);
 		pushEvent({
 			amount: result.amount,
 			target: "enemy",
+			enemySlot: slot,
 			isCrit: result.isCrit,
 			weaponType: swing.weaponType,
 		});
 		deps.playPlayerSwingSfx(swing.weaponType);
+		leechFrom(result.breakdown.physical);
+		applyOnHit();
+		killIfDead(updated);
+	};
 
-		const leechSrc = result.breakdown.physical;
-		if (stats.lifeLeechPercent > 0 && leechSrc > 0) {
-			const inst = createLeechInstance(leechSrc, stats.lifeLeechPercent);
-			if (inst) leechRef.current.push(inst);
+	const pushBack = (slot: number, amount: number) => {
+		const enemy = enemiesRef.current[slot];
+		if (!isAlive(enemy)) return;
+		const fighter = fightersRef.current[slot];
+		fighter.progress = Math.max(-amount, fighter.progress - amount);
+		commitEnemy({ ...enemy, staggered: fighter.progress < 0 });
+	};
+
+	const strikeWithSkill = (
+		skill: SkillProfile,
+		slot: number,
+		multiplier: number,
+	) => {
+		const result = rollAgainst(slot, skill.swing, {
+			multiplier,
+			alwaysCrit: skill.alwaysCrit,
+		});
+		if (result.isMiss || result.amount <= 0) {
+			pushMiss(slot);
+			return { overkill: 0, landed: false };
 		}
+		const { updated, overkill } = applyDamageToEnemy(result.amount, slot);
+		pushEvent({
+			amount: result.amount,
+			target: "enemy",
+			enemySlot: slot,
+			isCrit: result.isCrit,
+			skillId: skill.id,
+		});
+		leechFrom(result.breakdown.physical);
+		if (skill.pushback) pushBack(slot, skill.pushback);
+		killIfDead(updated);
+		return { overkill, landed: true };
+	};
 
-		applyHeal(stats.lifeGainOnHit);
-		return killIfDead(updated);
+	const cast = (skill: SkillProfile) => {
+		if (!canCast(skill)) return;
+		let landed = false;
+		let killed = false;
+		pay(skill);
+		castPattern(skill.pattern, targetSlotRef.current, {
+			group: () => enemiesRef.current,
+			strike: (slot, multiplier) => {
+				const hit = strikeWithSkill(skill, slot, multiplier);
+				landed ||= hit.landed;
+				killed ||= !isAlive(enemiesRef.current[slot]);
+				return hit;
+			},
+			carry: (slot, amount) => {
+				const { updated, overkill } = applyDamageToEnemy(amount, slot);
+				pushEvent({
+					amount: Math.round(amount),
+					target: "enemy",
+					enemySlot: slot,
+					skillId: skill.id,
+				});
+				killIfDead(updated);
+				return { overkill };
+			},
+		});
+		deps.playPlayerSwingSfx(skill.swing.weaponType);
+		if (landed) applyOnHit();
+		if (killed && skill.refundOnKill) refund(skill);
+	};
+
+	const beginFight = () => {
+		const group = enemiesRef.current;
+		const started = fightersRef.current.map((fighter) => fighter.scaled);
+		if (!isSameFight(started, group)) resetForFreshFight(group);
+	};
+
+	const castSkill = (id: SkillId) => {
+		if (!active || !isEngaged || deadRef.current) return;
+		if (isCleared(enemiesRef.current)) return;
+		const skill = stats.skills.find((s) => s.id === id);
+		if (!skill) return;
+		beginFight();
+		cast(skill);
 	};
 
 	const takeHit = (amount: number, isCrit: boolean) => {
@@ -325,8 +464,16 @@ export function useCombatTick({
 	const reflectThorns = (currentEnemy: Enemy) => {
 		if (stats.thorns <= 0 || deadRef.current) return;
 		const reflected = Math.max(1, Math.floor(stats.thorns));
-		const { updated, hpDamage } = applyDamageToEnemy(reflected, currentEnemy);
-		pushEvent({ amount: hpDamage, target: "enemy", isThorns: true });
+		const { updated, hpDamage } = applyDamageToEnemy(
+			reflected,
+			currentEnemy.slot,
+		);
+		pushEvent({
+			amount: hpDamage,
+			target: "enemy",
+			enemySlot: currentEnemy.slot,
+			isThorns: true,
+		});
 		killIfDead(updated);
 	};
 
@@ -369,28 +516,47 @@ export function useCombatTick({
 		reflectThorns(currentEnemy);
 	};
 
-	useTicker(active && isEngaged && enemy !== null, TICK_INTERVAL_MS, () => {
-		if (deadRef.current) return;
-		const currentEnemy = enemyRef.current;
-		if (!currentEnemy || currentEnemy.currentHp <= 0) return;
-		if (fightScaledRef.current !== currentEnemy.scaled) {
-			resetForFreshFight(currentEnemy.scaled);
+	const playerTurn = (dt: number) => {
+		playerProgressRef.current += dt * tickRate;
+		if (playerProgressRef.current < 1 || !hasSwings) return;
+		playerProgressRef.current -= 1;
+		const target = pickTarget(enemiesRef.current, targetSlotRef.current);
+		if (target) playerSwingTurn(target);
+	};
+
+	const autoCastTurn = () => {
+		for (const skill of stats.skills) {
+			if (isCleared(enemiesRef.current)) return;
+			if (autoCast.has(skill.id)) cast(skill);
 		}
+	};
+
+	const enemyTurn = (slot: number, dt: number) => {
+		const enemy = enemiesRef.current[slot];
+		if (deadRef.current || !isAlive(enemy)) return;
+		const fighter = fightersRef.current[slot];
+		fighter.progress += dt * enemy.scaled.attackSpeed;
+		if (enemy.staggered && fighter.progress >= 0) {
+			commitEnemy({ ...enemy, staggered: false });
+		}
+		if (fighter.progress < 1) return;
+		fighter.progress -= 1;
+		enemySwingTurn(enemy);
+	};
+
+	useTicker(active && isEngaged && enemies.length > 0, TICK_INTERVAL_MS, () => {
+		if (deadRef.current) return;
+		const group = enemiesRef.current;
+		if (isCleared(group)) return;
+		beginFight();
 
 		const dt = TICK_INTERVAL_MS / 1000;
 		tickLeech(dt);
-		tickEnemyBarrier(currentEnemy, dt);
+		for (const enemy of group.filter(isAlive)) tickEnemyBarrier(enemy, dt);
 
-		playerProgressRef.current += dt * tickRate;
-		enemyProgressRef.current += dt * enemyAttackSpeed;
-
-		const playerSwing = playerProgressRef.current >= 1 && hasSwings;
-		if (playerSwing) playerProgressRef.current -= 1;
-		const enemySwing = enemyProgressRef.current >= 1;
-		if (enemySwing) enemyProgressRef.current -= 1;
-
-		if (playerSwing && playerSwingTurn(currentEnemy)) return;
-		if (enemySwing) enemySwingTurn(currentEnemy);
+		autoCastTurn();
+		playerTurn(dt);
+		for (const { slot } of group) enemyTurn(slot, dt);
 	});
 
 	const forgetSyncedVitals = useCallback(() => {
@@ -450,6 +616,10 @@ export function useCombatTick({
 	);
 
 	return {
+		mana,
+		cooldowns,
+		castSkill,
+		refillMana,
 		playerHp,
 		drinkPotion,
 		restoreToFull,

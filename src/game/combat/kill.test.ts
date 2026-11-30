@@ -73,6 +73,7 @@ describe("resolveZoneProgress", () => {
 				zoneKind: "combat",
 				prevZoneKills: 3,
 				prevInCamp: false,
+				companionsCanSpawn: false,
 			}),
 		).toEqual({
 			currentZoneKills: 4,
@@ -88,6 +89,7 @@ describe("resolveZoneProgress", () => {
 				zoneKind: "combat",
 				prevZoneKills: 0,
 				prevInCamp: true,
+				companionsCanSpawn: false,
 			}),
 		).toEqual({
 			currentZoneKills: 1,
@@ -103,6 +105,7 @@ describe("resolveZoneProgress", () => {
 				zoneKind: "combat",
 				prevZoneKills: 9,
 				prevInCamp: false,
+				companionsCanSpawn: false,
 			}),
 		).toEqual({
 			currentZoneKills: 0,
@@ -118,6 +121,7 @@ describe("resolveZoneProgress", () => {
 				zoneKind: "boss",
 				prevZoneKills: 2,
 				prevInCamp: false,
+				companionsCanSpawn: false,
 			}),
 		).toEqual({
 			currentZoneKills: 0,
@@ -166,5 +170,25 @@ describe("tallyBossKill", () => {
 		const prior = { gralfor: 1 };
 		tallyBossKill("gralfor", prior, 1);
 		expect(prior).toEqual({ gralfor: 1 });
+	});
+});
+
+describe("a miniboss's companion", () => {
+	const after = (prevZoneKills: number, companionsCanSpawn: boolean) =>
+		resolveZoneProgress({
+			grantsCampTier: false,
+			zoneKind: "combat",
+			prevZoneKills,
+			prevInCamp: true,
+			companionsCanSpawn,
+		}).inCamp;
+
+	it("keeps the 100% tier on the first kill after the miniboss", () => {
+		expect(after(0, true)).toBeUndefined();
+	});
+
+	it("drops it from the second kill on, or where companions don't exist", () => {
+		expect(after(1, true)).toBe(false);
+		expect(after(0, false)).toBe(false);
 	});
 });

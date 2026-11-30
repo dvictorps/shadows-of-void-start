@@ -70,7 +70,6 @@ export const charactersRouter = router({
 						hpCurrent: plan.hpCurrent,
 						barrierCurrent: plan.barrierCurrent,
 						potions: plan.potions,
-						selectedElement: plan.selectedElement,
 						...plan.stats,
 					})
 					.returning({ id: characters.id }),

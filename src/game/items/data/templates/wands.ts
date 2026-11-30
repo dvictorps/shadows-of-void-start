@@ -10,9 +10,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 1,
 		requirements: { level: 1, int: 10 },
 		baseStats: {
-			minDamage: 3,
-			maxDamage: 9,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -34,9 +31,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 4,
 		requirements: { level: 4, int: 14 },
 		baseStats: {
-			minDamage: 6,
-			maxDamage: 11,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -58,9 +52,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 7,
 		requirements: { level: 7, int: 18 },
 		baseStats: {
-			minDamage: 6,
-			maxDamage: 14,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -82,9 +73,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 10,
 		requirements: { level: 10, int: 22 },
 		baseStats: {
-			minDamage: 9,
-			maxDamage: 19,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -106,9 +94,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 14,
 		requirements: { level: 14, int: 28 },
 		baseStats: {
-			minDamage: 12,
-			maxDamage: 26,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -130,9 +115,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 24,
 		requirements: { level: 24, int: 44 },
 		baseStats: {
-			minDamage: 21,
-			maxDamage: 50,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -154,9 +136,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 28,
 		requirements: { level: 28, int: 50 },
 		baseStats: {
-			minDamage: 24,
-			maxDamage: 56,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -178,9 +157,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 32,
 		requirements: { level: 32, int: 58 },
 		baseStats: {
-			minDamage: 27,
-			maxDamage: 62,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -202,9 +178,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 36,
 		requirements: { level: 36, int: 64 },
 		baseStats: {
-			minDamage: 30,
-			maxDamage: 68,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -226,9 +199,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 40,
 		requirements: { level: 40, int: 70 },
 		baseStats: {
-			minDamage: 33,
-			maxDamage: 76,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -250,9 +220,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 44,
 		requirements: { level: 44, int: 78 },
 		baseStats: {
-			minDamage: 36,
-			maxDamage: 82,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -274,9 +241,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 48,
 		requirements: { level: 48, int: 84 },
 		baseStats: {
-			minDamage: 40,
-			maxDamage: 90,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -298,9 +262,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 52,
 		requirements: { level: 52, int: 90 },
 		baseStats: {
-			minDamage: 43,
-			maxDamage: 97,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -322,9 +283,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 56,
 		requirements: { level: 56, int: 98 },
 		baseStats: {
-			minDamage: 47,
-			maxDamage: 105,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -346,9 +304,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 60,
 		requirements: { level: 60, int: 104 },
 		baseStats: {
-			minDamage: 50,
-			maxDamage: 112,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -370,9 +325,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 64,
 		requirements: { level: 64, int: 110 },
 		baseStats: {
-			minDamage: 53,
-			maxDamage: 118,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -394,9 +346,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 68,
 		requirements: { level: 68, int: 118 },
 		baseStats: {
-			minDamage: 56,
-			maxDamage: 125,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -418,9 +367,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 72,
 		requirements: { level: 72, int: 124 },
 		baseStats: {
-			minDamage: 60,
-			maxDamage: 132,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -442,9 +388,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 76,
 		requirements: { level: 76, int: 130 },
 		baseStats: {
-			minDamage: 63,
-			maxDamage: 140,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -466,9 +409,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 80,
 		requirements: { level: 80, int: 138 },
 		baseStats: {
-			minDamage: 66,
-			maxDamage: 146,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [
@@ -490,9 +430,6 @@ export const WAND_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 83,
 		requirements: { level: 83, int: 142 },
 		baseStats: {
-			minDamage: 69,
-			maxDamage: 152,
-			attackSpeed: 1.4,
 			criticalChance: 7,
 		},
 		implicits: [

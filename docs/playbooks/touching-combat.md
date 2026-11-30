@@ -7,7 +7,7 @@ Before you change `src/hooks/useCombatLoop.ts`, `src/hooks/useCombatTick.ts` or 
 Combat is a state machine split across two React hooks: `useCombatLoop` owns the encounter state (`searching` → `engaged` → `victory`, plus the intro and camp states) and `useCombatTick` owns the 50ms interval ticker, the swing math and the refs it reads and writes mid-tick.
 
 ```
-            ┌──────────┐  spawn delay  ┌──────────┐ enemy.hp = 0  ┌─────────┐
+            ┌──────────┐  spawn delay  ┌──────────┐ group dead    ┌─────────┐
 state:      │ searching│ ───────────── ▶│ engaged  │ ─────────────▶│ victory │
             └──────────┘ (1500ms)      └──────────┘                └─────────┘
                   ▲                          │                          │
@@ -18,18 +18,17 @@ state:      │ searching│ ───────────── ▶│ enga
 Each tick at `engaged`:
 
 1. Update leech instances (delivers regen).
-2. Tick the barrier: there is no passive regen. `tickBarrier` only counts down `refillRemaining` (the 10s refill after a break) and snaps the barrier back to max when it reaches zero. The player's barrier ticks in `useBarrier`, the enemy's inside the combat tick. See [ADR 0005](../adr/0005-barrier-regen-mechanic.md).
+2. Tick the barrier: there is no passive regen. `tickBarrier` only counts down `refillRemaining` (the 10s refill after a break) and snaps the barrier back to max when it reaches zero. The player's barrier ticks in `useBarrier`, each enemy's inside the combat tick. See [ADR 0005](../adr/0005-barrier-regen-mechanic.md).
 3. Advance `playerProgress` by `dt × stats.tickRate`.
-4. Advance `enemyProgress` by `dt × enemyAttackSpeed`.
-5. If `playerProgress >= 1`, subtract 1 and fire a player swing.
-6. If `enemySwing`, fire an enemy attack (after the player's swing — player acts first).
+4. If `playerProgress >= 1`, subtract 1 and swing at the target: the enemy the player chose, or the first living one (`pickTarget` in `src/game/combat/group.ts`).
+5. Then every living enemy, in slot order, advances its own attack bar by `dt × attackSpeed` and attacks when it fills (player acts first, so an enemy killed this tick does not attack).
 
 When the player swings:
 
 - Pick the active swing from `stats.swings` (dual-wield alternates via `nextSwingIndexRef`).
 - Call `rollPlayerSwing` (pure function in `src/game/combat/damage.ts`) — returns `{ amount, isCrit, isMiss, breakdown }`.
 - If the result is a hit: subtract from enemy HP, push a damage event, optionally spawn a leech instance, fire life-on-hit.
-- If the enemy is dead: transition to `victory`, fire `recordKill` mutation (server records XP + rolls drops), return.
+- If the enemy is dead: fire `recordKill` (server records XP + rolls drops; the calls are serialized). The state goes to `victory` only when the whole group is dead.
 
 ## The big traps
 
@@ -38,7 +37,7 @@ When the player swings:
 You **cannot** rely on `useState` setters to be visible synchronously inside the same tick callback. We work around this with refs, most of them in `useCombatTick.ts`:
 
 - `stateRef.current` (`useCombatLoop`) — read instead of `state`.
-- `enemyRef.current` — read + mutate; setEnemy is just for re-render.
+- `enemiesRef.current` — the whole group; read + replace through `withEnemy`; setEnemies is just for re-render.
 - `playerHpRef.current` — same pattern.
 - `deadRef.current` — guards against double-firing death.
 - `nextSwingIndexRef.current` — dual-wield alternation across ticks.
@@ -82,7 +81,7 @@ Pure combat tests (`src/game/combat/*.test.ts`) pass `rng: rngFromUnit(() => 0.5
 ## What's dangerous to change
 
 - **The tick interval (50ms)** — affects perceived smoothness. Lower = smoother but more re-renders; higher = janky.
-- **The ref+state pattern** — converting refs back to state will break kill detection (the goblin-not-dying bug was exactly this — see commit history for `enemyRef`).
+- **The ref+state pattern** — converting refs back to state will break kill detection (the goblin-not-dying bug was exactly this — see commit history for `enemyRef`, today `enemiesRef`).
 - **The order of player vs enemy swing in a tick** — player-first is a design decision (CONTEXT.md → Tick order). Reversing it gives the player a damage disadvantage equivalent to one swing.
 
 ## When you finish

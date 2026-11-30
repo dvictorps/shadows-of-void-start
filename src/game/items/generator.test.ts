@@ -289,7 +289,7 @@ describe("spell weapons (staff/wand)", () => {
 			}
 		});
 
-		it(`${templateId}: computes weapon stats carrying base + spell flat elem damage`, () => {
+		it(`${templateId}: computes weapon stats with crit and no base damage`, () => {
 			const items = generateMany(50, {
 				rarity: "epic",
 				templateId,
@@ -298,9 +298,8 @@ describe("spell weapons (staff/wand)", () => {
 			for (const item of items) {
 				expect(item.computedStats).toBeDefined();
 				const cs = item.computedStats!;
-				expect(cs.physicalDamage.min).toBe(item.baseStats.minDamage);
-				expect(cs.physicalDamage.max).toBe(item.baseStats.maxDamage);
-				expect(cs.attackSpeed).toBe(item.baseStats.attackSpeed);
+				expect(cs.physicalDamage).toEqual({ min: 0, max: 0 });
+				expect(cs.criticalChance).toBe(item.baseStats.criticalChance);
 			}
 		});
 
@@ -1407,19 +1406,13 @@ describe("silk armor defense", () => {
 	});
 });
 
-describe("staff vs wand base damage parity", () => {
-	it("staff_tN base damage is exactly 2.0× wand_tN at every tier", () => {
-		for (let tier = 1; tier <= 21; tier++) {
-			const wand = EQUIPMENT_TEMPLATES.find((t) => t.id === `wand_t${tier}`);
-			const staff = EQUIPMENT_TEMPLATES.find((t) => t.id === `staff_t${tier}`);
-			expect(wand).toBeDefined();
-			expect(staff).toBeDefined();
-			expect(staff!.baseStats.minDamage).toBe(
-				(wand!.baseStats.minDamage ?? 0) * 2,
-			);
-			expect(staff!.baseStats.maxDamage).toBe(
-				(wand!.baseStats.maxDamage ?? 0) * 2,
-			);
+describe("caster weapons", () => {
+	it("declare no base damage: they amplify spells", () => {
+		for (const template of EQUIPMENT_TEMPLATES.filter(
+			(t) => t.weaponType === "wand" || t.weaponType === "staff",
+		)) {
+			expect(template.baseStats.minDamage).toBeUndefined();
+			expect(template.baseStats.maxDamage).toBeUndefined();
 		}
 	});
 });

@@ -1,63 +1,59 @@
+import { useMemo } from "react";
+
 import type { BarrierState } from "#/game/combat/barrier";
-import { canLightIncense } from "#/game/combat/incense";
 import { xpToNextLevel } from "#/game/progression/levels";
-import type { SelectableElement } from "#/game/stats/types";
+import type { ComputedCharacterStats } from "#/game/stats/types";
 import type { WorldNode } from "#/game/world";
 import { translateNodeName } from "#/game/world/i18n";
 import type { useCombatLoop } from "#/hooks/useCombatLoop";
 import type { CharacterRow } from "#/lib/api-types";
 
+import {
+	basicSpellLine,
+	skillLines,
+	skillViews,
+} from "./combat-scene/skill-view";
 import CombatScene, { type ConsumableKey } from "./CombatScene";
 
 export function CombatPane({
 	node,
 	zoneLevel,
 	combat,
-	maxHp,
+	stats,
 	barrier,
 	character,
-	selectedElement,
 	bagSize,
 	isUsingPotion,
 	isUsingTeleportStone,
-	isUsingIncense,
+	isCamping,
 	onUsePotion,
 	onUseTeleportStone,
-	onUseIncense,
+	onCamp,
 	onRetreat,
 	onOpenBag,
 	onConsumableHover,
-	onSwitchElement,
 }: {
 	node: WorldNode;
 	zoneLevel: number;
 	combat: ReturnType<typeof useCombatLoop>;
-	maxHp: number;
+	stats: ComputedCharacterStats;
 	barrier: BarrierState;
 	character: CharacterRow;
-	selectedElement: SelectableElement | null;
 	bagSize: number | undefined;
 	isUsingPotion: boolean;
 	isUsingTeleportStone: boolean;
-	isUsingIncense: boolean;
+	isCamping: boolean;
 	onUsePotion: () => void;
 	onUseTeleportStone: () => void;
-	onUseIncense: () => void;
+	onCamp: () => void;
 	onRetreat: () => void;
 	onOpenBag: () => void;
 	onConsumableHover: (key: ConsumableKey | null) => void;
-	onSwitchElement: (element: SelectableElement) => void;
 }) {
+	const maxHp = stats.maxLife;
+	const lines = useMemo(() => skillLines(stats), [stats]);
+	const basicSpell = useMemo(() => basicSpellLine(stats), [stats]);
 	const isBossNode = node.kind === "boss";
-	const canUseIncense =
-		canLightIncense({
-			incense: combat.incense,
-			state: combat.state,
-			enemyRarity: combat.enemy?.rarity,
-			isBossNode,
-			ambushActive: combat.ambushActive,
-		}) && !isUsingIncense;
-
 	return (
 		<CombatScene
 			zoneName={translateNodeName(node)}
@@ -66,7 +62,9 @@ export function CombatPane({
 			isBossNode={isBossNode}
 			rareIntroStage={combat.rareIntroStage}
 			bossIntroStage={combat.bossIntroStage}
-			enemy={combat.enemy}
+			enemies={combat.enemies}
+			targetSlot={combat.targetSlot}
+			onSelectTarget={combat.selectTarget}
 			events={combat.events}
 			playerHp={combat.playerHp}
 			maxHp={maxHp}
@@ -86,10 +84,6 @@ export function CombatPane({
 				character.teleportStones > 0 && !isUsingTeleportStone
 			}
 			onUseTeleportStone={onUseTeleportStone}
-			incense={combat.incense}
-			canUseIncense={canUseIncense}
-			onUseIncense={onUseIncense}
-			campSource={combat.campSource}
 			ambushActive={combat.ambushActive}
 			onRetreat={onRetreat}
 			bagCount={bagSize ?? 0}
@@ -100,15 +94,30 @@ export function CombatPane({
 				routeSeed: combat.routeSeed,
 				nextStopIndex: combat.nextStopIndex,
 				elapsedMs: combat.calmariaElapsedMs,
-				incenseCampsMs: combat.incenseCampsMs,
 			}}
 			onDismissMinibossModal={combat.dismissMinibossModal}
 			zoneId={node.id}
-			onDismissCamp={combat.dismissCamp}
-			classId={character.classId}
-			selectedElement={selectedElement ?? "fire"}
-			onSwitchElement={onSwitchElement}
-			lastElementSwitchAt={character.lastElementSwitchAt ?? undefined}
+			safeZone={{
+				campKits: character.campKits,
+				canCamp: character.campKits > 0 && !isCamping,
+				onCamp,
+				teleportStones: character.teleportStones,
+				canUseStone: character.teleportStones > 0 && !isUsingTeleportStone,
+				onUseStone: onUseTeleportStone,
+				onContinue: combat.dismissCamp,
+			}}
+			mana={combat.mana}
+			maxMana={stats.maxMana}
+			skills={skillViews({
+				skills: stats.skills,
+				lines,
+				mana: combat.mana,
+				cooldowns: combat.cooldowns,
+				autoCast: combat.autoCast,
+			})}
+			basicSpell={basicSpell}
+			onCastSkill={combat.castSkill}
+			onToggleAutoCast={combat.toggleAutoCast}
 		/>
 	);
 }

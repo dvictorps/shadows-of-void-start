@@ -7,9 +7,8 @@ import {
 } from "../items/starter-gear";
 import type { GeneratedItem } from "../items/types";
 import { computeStatCache, type StatCache } from "../stats/cache";
-import type { EquippedItem, SelectableElement } from "../stats/types";
+import type { EquippedItem } from "../stats/types";
 import { hasOwnKey } from "../typed-object";
-import { defaultElementFor } from "./attunement";
 import { CLASS_DEFINITIONS } from "./data";
 import type { CharacterClassId } from "./types";
 
@@ -27,7 +26,6 @@ export interface NewCharacterPlan {
 	name: string;
 	classId: CharacterClassId;
 	hardcore: boolean;
-	selectedElement: SelectableElement | null;
 	hpCurrent: number;
 	barrierCurrent: number;
 	potions: number;
@@ -77,19 +75,14 @@ export function planNewCharacter(
 		return { ok: false, error: SERVER_ERRORS.duplicateName };
 	}
 
-	const selectedElement = defaultElementFor(request.classId);
 	const items = starterItems(request.classId);
-	const stats = computeStatCache(
-		{ classId: request.classId, level: 1, selectedElement },
-		items,
-	);
+	const stats = computeStatCache({ classId: request.classId, level: 1 }, items);
 	return {
 		ok: true,
 		plan: {
 			name,
 			classId: request.classId,
 			hardcore: request.hardcore,
-			selectedElement,
 			hpCurrent: stats.cachedMaxLife,
 			barrierCurrent: stats.cachedMaxBarrier,
 			potions: STARTING_POTIONS,

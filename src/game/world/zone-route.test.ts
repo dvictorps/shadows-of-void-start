@@ -16,7 +16,6 @@ const AMBUSH_PLAN: ZoneEncounterPlan = {
 	ambushes: {
 		fractions: [0.3],
 		packSize: { min: 3, max: 3 },
-		gapWithinPackMs: 200,
 		magicChance: 1,
 	},
 };
@@ -58,7 +57,7 @@ describe("rollZoneRoute", () => {
 
 	it("draws every encounter from the zone's monster pool", () => {
 		const monsters = route().stops.flatMap((s) =>
-			s.kind === "encounter" ? [s.monsterId] : [],
+			s.kind === "encounter" ? s.monsters : [],
 		);
 		expect(monsters.length).toBeGreaterThan(0);
 		for (const id of monsters) expect(POOL).toContain(id);
@@ -98,25 +97,23 @@ describe("rollZoneRoute", () => {
 		}
 	});
 
-	it("clusters an ambush pack on neighbouring tiles, in order", () => {
+	it("puts a whole ambush in one encounter, on a tile of its own", () => {
 		const { stops } = route({ plan: AMBUSH_PLAN });
-		const pack = stops.filter((s) => s.kind === "encounter" && s.pack === 0);
-		expect(pack).toHaveLength(3);
-		const tiles = pack.map((s) => s.tile);
-		expect(tiles.toSorted((a, b) => a - b)).toEqual(tiles);
-		expect((tiles.at(-1) ?? 0) - tiles[0]).toBeLessThanOrEqual(1);
+		const ambushes = stops.filter((s) => s.kind === "encounter" && s.ambush);
+		expect(ambushes).toHaveLength(1);
+		expect(ambushes[0]).toMatchObject({ monsters: { length: 3 } });
+		const tiles = stops.map((s) => s.tile);
+		expect(new Set(tiles).size).toBe(tiles.length);
 	});
 
-	it("keeps a camp that lands inside a pack after the whole pack", () => {
-		const base = route({ plan: AMBUSH_PLAN }).stops;
-		const pack = base.filter((s) => s.kind === "encounter" && s.pack === 0);
-		const middle = pack[1].atMs + 100;
-		const { stops } = route({ plan: AMBUSH_PLAN, campThresholdsMs: [middle] });
-		const camp = stops.findIndex((s) => s.kind === "camp");
-		const lastMember = stops.findLastIndex(
-			(s) => s.kind === "encounter" && s.pack === 0,
-		);
-		expect(camp).toBeGreaterThan(lastMember);
+	it("rolls regular encounters of one or two by the zone's pair chance", () => {
+		const sizes = (pairChance: number) =>
+			route({ plan: { ...PLAN, pairChance }, budgetMs: 200_000 }).stops.flatMap(
+				(s) => (s.kind === "encounter" ? [s.monsters.length] : []),
+			);
+		expect(new Set(sizes(0))).toEqual(new Set([1]));
+		expect(new Set(sizes(1))).toEqual(new Set([2]));
+		expect(new Set(sizes(0.5))).toEqual(new Set([1, 2]));
 	});
 
 	it("is reproducible under the same seed", () => {

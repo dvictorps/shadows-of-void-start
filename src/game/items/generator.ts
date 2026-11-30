@@ -703,7 +703,7 @@ export function generateItem(
 	const explicits = rollExplicits(options.rarity, template, itemLevel, rng);
 	const baseStats = { ...template.baseStats };
 
-	const isWeapon = "minDamage" in baseStats;
+	const isWeapon = template.equipmentType === "weapon";
 	const computed = isWeapon
 		? computeWeaponStats(baseStats, explicits)
 		: undefined;

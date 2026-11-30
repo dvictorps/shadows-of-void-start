@@ -1,20 +1,27 @@
 import { Button } from "#/components/ui/button";
-import type { CampSource } from "#/game/world";
 import { translateCampLine } from "#/game/world/i18n";
 import { m } from "#/paraglide/messages";
 
 import CampFire from "./CampFire";
 
+export interface SafeZoneActions {
+	campKits: number;
+	canCamp: boolean;
+	onCamp: () => void;
+	teleportStones: number;
+	canUseStone: boolean;
+	onUseStone: () => void;
+	onContinue: () => void;
+}
+
 export default function CampScreen({
 	zoneId,
-	source,
-	onReturn,
-	onContinue,
+	keepsAllWithStone,
+	safeZone,
 }: {
 	zoneId: string;
-	source: CampSource;
-	onReturn: () => void;
-	onContinue: () => void;
+	keepsAllWithStone: boolean;
+	safeZone: SafeZoneActions;
 }) {
 	return (
 		<div className="absolute inset-0">
@@ -28,21 +35,64 @@ export default function CampScreen({
 							textShadow: "0 0 16px rgba(255, 217, 102, 0.45)",
 						}}
 					>
-						{m.camp_title()}
+						{m.safe_zone_title()}
 					</div>
 					<p className="max-w-xs text-sm text-white/70">
-						{translateCampLine(zoneId, source)}
+						{translateCampLine(zoneId)}
 					</p>
 				</div>
-				<div className="pointer-events-auto flex gap-3">
-					<Button variant="hud" size="hud-lg" caps onClick={onReturn}>
-						{m.camp_return_to_city()}
-					</Button>
-					<Button variant="hud" size="hud-lg" caps onClick={onContinue}>
-						{m.camp_press_onward()}
-					</Button>
+				<div className="pointer-events-auto flex items-stretch gap-3">
+					<Choice
+						label={m.safe_zone_camp({ count: safeZone.campKits })}
+						hint={m.safe_zone_camp_hint()}
+						disabled={!safeZone.canCamp}
+						onChoose={safeZone.onCamp}
+					/>
+					<Choice
+						label={m.safe_zone_stone({ count: safeZone.teleportStones })}
+						hint={
+							keepsAllWithStone
+								? m.safe_zone_stone_hint()
+								: m.safe_zone_stone_hint_lair()
+						}
+						disabled={!safeZone.canUseStone}
+						onChoose={safeZone.onUseStone}
+					/>
+					<Choice
+						label={m.camp_press_onward()}
+						hint={m.safe_zone_onward_hint()}
+						disabled={false}
+						onChoose={safeZone.onContinue}
+					/>
 				</div>
 			</div>
+		</div>
+	);
+}
+
+function Choice({
+	label,
+	hint,
+	disabled,
+	onChoose,
+}: {
+	label: string;
+	hint: string;
+	disabled: boolean;
+	onChoose: () => void;
+}) {
+	return (
+		<div className="flex w-60 flex-col gap-1.5">
+			<Button
+				variant="hud"
+				size="hud-lg"
+				caps
+				onClick={onChoose}
+				disabled={disabled}
+			>
+				{label}
+			</Button>
+			<span className="text-sm text-white/60">{hint}</span>
 		</div>
 	);
 }

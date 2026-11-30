@@ -22,15 +22,15 @@ import {
 	type EquippedBySlot,
 	WorldSidebar,
 } from "#/components/world/WorldSidebar";
-import { defaultElementFor } from "#/game/classes/attunement";
 import { findClassDefinition } from "#/game/classes/data";
 import { stashModeOf } from "#/game/inventory/stash-mode";
 import { computeCharacterStats } from "#/game/stats/compute";
-import { type EquippedItem, type SelectableElement } from "#/game/stats/types";
+import type { EquippedItem } from "#/game/stats/types";
 import { ACT_1 } from "#/game/world";
 import { translateNodeName } from "#/game/world/i18n";
 import { resolveNodeClick } from "#/game/world/node-click";
 import { resolveTextLog } from "#/game/world/text-log";
+import { stoneKeepsAll } from "#/game/world/zone-actions";
 import { zoneContextFor } from "#/game/world/zone-context";
 import { useBarrier } from "#/hooks/useBarrier";
 import { useCachedQuery } from "#/hooks/useCachedQuery";
@@ -41,7 +41,6 @@ import {
 	useConfirmationModal,
 } from "#/hooks/useConfirmationModal";
 import { useExitFlow } from "#/hooks/useExitFlow";
-import { useIncenseGuard } from "#/hooks/useIncenseGuard";
 import { useInFlight } from "#/hooks/useInFlight";
 import { useInventoryMutations } from "#/hooks/useInventoryMutations";
 import { useLeaderboardSnapshot } from "#/hooks/useLeaderboardSnapshot";
@@ -182,17 +181,14 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 		return out;
 	}, [liveEquipped, equippedItems]);
 
-	const selectedElement =
-		character.selectedElement ?? defaultElementFor(character.classId);
 	const stats = useMemo(
 		() =>
 			computeCharacterStats({
 				classDef,
 				level: character.level,
 				equippedItems: equippedSnapshot,
-				selectedElement: selectedElement ?? undefined,
 			}),
-		[classDef, character.level, equippedSnapshot, selectedElement],
+		[classDef, character.level, equippedSnapshot],
 	);
 
 	const barrierApi = useBarrier({
@@ -213,7 +209,6 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 		vendorBuy,
 		teleportStone,
 		vendorSellMany,
-		switchElement,
 		depositToStash,
 		withdrawFromStash,
 		reorderStash,
@@ -298,7 +293,6 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 		initialHp: character.hpCurrent,
 		barrierApi,
 		potions: character.potions,
-		incense: character.etherealIncense,
 		monsterPool: zone.monsterPool,
 		zoneLevel,
 		encounterPlan: zone.encounterPlan,
@@ -308,20 +302,19 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 		serverCampThresholdsMs: character.campThresholdsMs ?? EMPTY_THRESHOLDS,
 		active: view === "combat" && !exitModal.isOpen && tokenMatches,
 		onPlayerDeath: () => void handlePlayerDeath(),
+		onSafeZoneRefused: () => toast.error(m.safe_zone_refused()),
 	});
 
 	const [isUsingPotion, runUsePotion] = useInFlight(view);
 	const runEnterNode = useInFlight(view)[1];
-	const { isUsingIncense, lightIncense } = useIncenseGuard(
-		combat.incense,
-		combat.triggerIncense,
-	);
+	const [isCamping, runCamp] = useInFlight(view);
 	const exitFlow = useExitFlow({
 		characterId: character.id,
 		view,
 		bagSize,
 		phase: combat.phase,
 		teleportStones: character.teleportStones,
+		stoneKeepsAll: stoneKeepsAll(character),
 		exitModal,
 		server: { exitZone, pickFromBag, discardFromBag, teleportStone },
 		backToMap: () => setView("map"),
@@ -409,11 +402,14 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 		setView("map");
 	};
 
-	const handleSwitchElement = async (element: SelectableElement) => {
-		try {
-			await switchElement({ characterId: character.id, element });
-		} catch {}
-	};
+	const handleCamp = () =>
+		runCamp(async () => {
+			try {
+				await combat.campOut();
+			} catch (err) {
+				toast.error(serverErrorMessage(err, m.safe_zone_camp_failed()));
+			}
+		});
 
 	const handleUsePotion = () => runUsePotion(() => combat.drinkPotion());
 
@@ -484,21 +480,19 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 						node={currentNode}
 						zoneLevel={zoneLevel}
 						combat={combat}
-						maxHp={stats.maxLife}
+						stats={stats}
 						barrier={barrierApi.barrier}
 						character={character}
-						selectedElement={selectedElement}
 						bagSize={bagSize}
 						isUsingPotion={isUsingPotion}
 						isUsingTeleportStone={exitFlow.isUsingTeleportStone}
-						isUsingIncense={isUsingIncense}
+						isCamping={isCamping}
 						onUsePotion={handleUsePotion}
 						onUseTeleportStone={exitFlow.stoneToCity}
-						onUseIncense={lightIncense}
+						onCamp={handleCamp}
 						onRetreat={exitFlow.retreat}
 						onOpenBag={bagModal.open}
 						onConsumableHover={setConsumableHover}
-						onSwitchElement={handleSwitchElement}
 					/>
 				)}
 				<TextLog message={textLog.message} tone={textLog.tone} />
@@ -543,6 +537,7 @@ function WorldLayout({ character }: { character: CharacterRow }) {
 				rubys={character.rubys}
 				potions={character.potions}
 				teleportStones={character.teleportStones}
+				campKits={character.campKits}
 				onVendorBuy={async (productId, quantity) => {
 					await vendorBuy({ characterId: character.id, productId, quantity });
 				}}

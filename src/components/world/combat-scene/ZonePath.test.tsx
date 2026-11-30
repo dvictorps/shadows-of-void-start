@@ -18,10 +18,21 @@ const ROUTE: ZoneRoute = {
 	budgetMs: 20_000,
 	tiles: 21,
 	stops: [
-		{ kind: "encounter", tile: 2, atMs: 1500, monsterId: "goblin", pack: null },
+		{
+			kind: "encounter",
+			tile: 2,
+			atMs: 1500,
+			monsters: ["goblin"],
+			ambush: false,
+		},
 		{ kind: "camp", tile: 5, atMs: 4500, campIndex: 0 },
-		{ kind: "encounter", tile: 8, atMs: 7500, monsterId: "lich", pack: 0 },
-		{ kind: "encounter", tile: 8, atMs: 7500, monsterId: "lich", pack: 0 },
+		{
+			kind: "encounter",
+			tile: 8,
+			atMs: 7500,
+			monsters: ["lich", "lich"],
+			ambush: true,
+		},
 		{ kind: "exit", tile: 20, atMs: 19_500 },
 	],
 };
@@ -32,7 +43,6 @@ function renderPath(overrides: Partial<Props> = {}) {
 		routeSeed: 3,
 		nextStopIndex: 0,
 		elapsedMs: 0,
-		incenseCampsMs: [],
 		...overrides,
 	};
 	render(<ZonePath {...props} />);
@@ -73,11 +83,6 @@ describe("ZonePath", () => {
 			"lich",
 		]);
 		expect(all("camp").map((c) => c.dataset.used)).toEqual(["true"]);
-	});
-
-	it("leaves a spent campfire where an incense was burned", () => {
-		const { all } = renderPath({ incenseCampsMs: [3000] });
-		expect(all("camp").map((c) => c.dataset.used)).toEqual(["false", "true"]);
 	});
 
 	it("walks the white dot from the entrance to the exit", () => {

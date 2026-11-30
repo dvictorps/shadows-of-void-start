@@ -25,6 +25,7 @@ type Props = {
 	rubys: number;
 	potions: number;
 	teleportStones: number;
+	campKits: number;
 	inventoryItems: ItemRow[];
 	onBuy: (productId: VendorProductId, quantity: number) => Promise<void>;
 	onSellMany: (itemIds: number[]) => Promise<void>;
@@ -38,6 +39,7 @@ export default function VendorModal({
 	rubys,
 	potions,
 	teleportStones,
+	campKits,
 	inventoryItems,
 	onBuy,
 	onSellMany,
@@ -139,6 +141,7 @@ export default function VendorModal({
 							rubys={rubys}
 							potions={potions}
 							teleportStones={teleportStones}
+							campKits={campKits}
 							pendingBuys={pendingBuys}
 							onBuy={handleBuy}
 						/>

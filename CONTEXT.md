@@ -36,22 +36,22 @@ A future **Boss pending** state is planned (see "Boss Deferral" below) but not i
 
 The sequence the player walks through on a zone visit, rolled per visit (on entry and again after each miniboss kill). It is laid out along the visit's **exploration budget**: the total exploração time from the entrance to the **Exit**. The budget is rolled per visit within **±25%** of the zone's declared budget (`calmariaBudgetSeconds` is the average, not the exact value), so a route can come out longer (more encounters, more loot, more risk) or shorter. Boss nodes don't vary: their warmup is fixed.
 
-The route is laid out on **tiles**, two per second of budget, from the entrance tile to the Exit tile. Each stop sits on a tile and fires the moment the player steps onto it: a fight starts as the white dot enters the enemy's tile. A stop is never moved earlier than its rolled time to land on a tile, only later. Several enemies can share a tile (an ambush pack); they fire in order. A camp always has its tile to itself: no enemy stands on a campfire.
+The route is laid out on **tiles**, two per second of budget, from the entrance tile to the Exit tile. Every stop has a tile to itself and fires the moment the player steps onto it. A stop is never moved earlier than its rolled time to land on a tile, only later.
 
 The stops:
 
-- **Encounters** — one monster each. The monster is known in advance; its **rarity is hidden** until the fight starts (rolled at spawn, as before).
-- **Ambush packs** — several encounters clustered at one point (see Encounter Schedule).
-- **Camps** — see Acampamento.
+- **Encounters** — one enemy group: one monster, or two by the zone's pair chance. The monsters are known in advance; their **rarity is hidden** until the fight starts (rolled at spawn).
+- **Ambushes** — an encounter whose group is always two or more (see Encounter Schedule).
+- **Safe Zones** — see Safe Zone.
 - **Exit** — the end of the route. The zone miniboss waits there; its monster is drawn at spawn, only its rare rank is known in advance. In a boss node the Exit holds the gauntlet fights followed by the act boss.
 
-Progress along the route advances only during **exploração**; it pauses during **combate** and **acampamento**. Reaching the Exit spawns the miniboss (or, in a future iteration, makes it summonable — see "Boss Deferral"). The remaining time is never shown as a number, only as the player's position on the Zone Path.
+Progress along the route advances only during **exploração**; it pauses during **combate** and at a **Safe Zone**. Reaching the Exit spawns the miniboss (or, in a future iteration, makes it summonable — see "Boss Deferral"). The remaining time is never shown as a number, only as the player's position on the Zone Path.
 
 ### Zone Path
 
-How the zone view shows the Zone Route during exploração: a winding tile path from the entrance to the Exit, randomly traced per route and sized in proportion to the budget. The entrance and the Exit both sit on the edge of the map (any edge), with the road running off it, so the map's frame is where the road comes in and goes out; the road heads off in any direction, turning freely but never touching itself. The whole path is always in view: a longer one zooms out to fit. The tiles join into one continuous road. The player is a small white dot walking at constant speed; each upcoming encounter is a dot in its monster's color, circling loosely inside its tile (one hue per monster family, a shade per variant; white is reserved for the player, gold for camps and the Exit). Camps are campfire tiles, visible from the start, dimmed once used.
+How the zone view shows the Zone Route during exploração: a winding tile path from the entrance to the Exit, randomly traced per route and sized in proportion to the budget. The entrance and the Exit both sit on the edge of the map (any edge), with the road running off it, so the map's frame is where the road comes in and goes out; the road heads off in any direction, turning freely but never touching itself. The whole path is always in view: a longer one zooms out to fit. The tiles join into one continuous road. The player is a small white dot walking at constant speed; each upcoming enemy is a dot in its monster's color, circling loosely inside its tile, so pairs and ambushes are seen coming (one hue per monster family, a shade per variant; white is reserved for the player, gold for Safe Zones and the Exit). Safe Zones are campfire tiles, visible from the start, dimmed once used.
 
-When the player reaches an encounter, the path cross-fades into the fight (the enemy's nameplate included); when the fight ends, it cross-fades back to the path and the defeated dot is gone. An ambush pack stays in the fight view until the whole pack is resolved. The tiles are drawn in CSS for now; they are meant to be swapped for a tileset.
+When the player reaches an encounter, the path cross-fades into the fight (the enemy's nameplate included); when the fight ends, it cross-fades back to the path and the defeated dot is gone. The tiles are drawn in CSS for now; they are meant to be swapped for a tileset.
 
 ### Combat Phases
 
@@ -59,7 +59,7 @@ Three distinct phases a player can be in inside a zone. They determine the bag r
 
 - **Combate** — an enemy is active and the combat tick is running. Player swings, enemy swings, damage is applied.
 - **Exploração** — no enemy on screen, the player is walking the Zone Path. Conceptually, the player is "walking through the zone".
-- **Acampamento** — route paused, camp screen active. The player is at a safe rest point (either baked into the zone schedule, or summoned via Incenso Etéreo).
+- **Acampamento** (`camp`) — the Zone Complete panel after a miniboss or boss kill, where the whole bag can be kept. A Safe Zone is **not** this phase: it counts as exploração.
 
 ### Encounter Schedule
 
@@ -67,34 +67,44 @@ Each zone declares how its route is paced. The schedule is generated per route �
 
 - **Encounter count** is not declared: it follows from the rolled budget and the spawn gaps. Budgets grow along the act, so later zones hold more encounters.
 - **Gap between normal spawns** is random within zone-declared bounds (e.g., 3–9 seconds of exploration).
-- **Ambush events** are deliberate packs of mobs inserted at random positions in the schedule (1–2 per zone). Each pack is 3–5 mobs back-to-back with very short gaps (~0.8s), heavy magic-rarity rate. Packs interrupt the normal cadence; the UI signals an ambush moment.
-- **Camp positions** are zone-declared fractions of the rolled budget (e.g. 50%, or 33% and 66%), with a small jitter.
+- **Ambushes** are groups placed at random positions in the schedule (1–2 per zone), all fighting at once, each monster rolling the ambush's own magic chance. The UI signals the ambush.
+- **Safe Zone positions** are zone-declared fractions of the rolled budget (e.g. 50%, or 33% and 66%), with a small jitter.
 - After the route's last encounter, the next spawn is the zone miniboss at the Exit.
 
 **Kill pacing (server).** `recordKill` only credits kills the schedule could have produced (`src/game/combat/kill-pace.ts`), measured on the server's own clock from `zoneStartedAt` with 1s of grace:
 
 - No kill outside a zone visit (`zoneStartedAt` set by `enterZone`).
 - A rare (miniboss or gauntlet fight) or the boss needs the route's full rolled budget (or the boss node's warmup) elapsed since the visit started or since the last miniboss / boss kill. Inside a boss node: at most N gauntlet rares, and the boss only after all N.
-- Regular kills since the last reset stay under `floor(explored / shortest spawn gap) + every ambush pack at full size + 1` (plus the gauntlet fights in a boss node), with `explored` capped at the route's budget.
+- Regular kills since the last reset stay under `(floor(explored / shortest spawn gap) + 1) × largest regular group + every ambush at full size` (plus the gauntlet fights in a boss node), with `explored` capped at the route's budget. The largest regular group is 2 where the zone has a pair chance, else 1.
 
 These are ceilings an honest player never reaches; a script that claims kills at an honest player's pace is accepted (see the threat model).
 
-The schedule lives as data per zone (`src/game/world/act-1.ts`). The combat engine reads and dispatches events; spawn mechanics use an abstract `spawn event` shape (e.g., `{ size: 1, kind, ... }`) so future multi-enemy combat (NvN) can plug `size: N` ambush events without changing the engine surface.
+The schedule lives as data per zone (`src/game/world/act-1.ts`):
 
-### Acampamento
+| Zone                | Regular encounter is a pair | Ambush size | Ambush magic chance, per monster | Miniboss companion |
+| ------------------- | --------------------------- | ----------- | -------------------------------- | ------------------ |
+| Starter Forest      | 20%                         | 2           | 25%                              | never              |
+| Deep Forest         | 30%                         | 2–3         | 25%                              | 25%                |
+| Putrid Swamp        | 35%                         | 2–3         | 30%                              | 50%                |
+| Crypt of the Fallen | 40%                         | 2–3         | 30%                              | 50%                |
+| Dark Castle         | 45%                         | 2–3         | 30%                              | 50%                |
+| Void Rift           | 40%                         | 2–3         | 30%                              | 50%                |
 
-A guaranteed rest point inside the zone. A camp is a campfire tile on the Zone Path. When the player reaches it, in place of the next spawn, the view fades slowly into the **camp screen** (and fades out quickly when the player leaves it): a hand-drawn night campfire, with the title "Acampamento" and one zone-themed line above it (e.g., "O ar fica mais leve."; an incense camp uses its own line), and two options below it:
+The spawn gaps grow with the pair chance, so a visit yields about the same kills it did one at a time. The numbers are checked by a simulation of seven builds over the six zones (`src/game/simulation/`; `BALANCE_REPORT=1 npx vitest run src/game/simulation` prints the table).
 
-- **Retornar à cidade com 100% do loot** — exits the zone via the standard `ExitZoneModal` with the full bag selectable. Player picks freely; nothing is capped or random.
-- **Seguir em frente** — closes the camp screen; the player resumes walking from the campfire, the next scheduled encounter spawns. Zone progress is preserved.
+### Safe Zone
 
-Mechanical side effects during the camp:
+**Zona Segura**: a campfire tile on the Zone Path. When the player reaches it, the view fades into the Safe Zone screen (the hand-drawn campfire, a zone-themed line), the route pauses, and the player chooses:
 
-- The route is paused.
-- Passive HP regen ticks naturally while the camp screen is open (no special "rest" UI — it's a side effect of being out of combat). The barrier has no passive regen: only a pending 10 s refill countdown keeps ticking, and the barrier snaps back to full when it ends.
-- The bag is preserved as-is until the player commits to either option.
+- **Acampar** — spends one **Acampamento** (the item, `campKits`): life, mana and barrier to full. The player stays on the screen and then walks on. It doesn't protect the loot.
+- **Usar pedra** — spends one Teleport Stone: back to the city with **100%** of the bag.
+- **Seguir em frente** — walks on as is.
 
-Camps are the **only** path to retreating with 100% of the bag outside of a boss kill. This is the central economy lever of zone progression: planning around camp positions matters.
+Retreating on foot keeps 30%, like anywhere else. In code the stop is called a `camp` (`campThresholdsMs`, `enterCamp`, the `acampamento` state); the server's flag is `atSafeZone`.
+
+Passive life regen ticks while the screen is open. The barrier has no passive regen: only a pending 10 s refill countdown keeps ticking.
+
+**Gralfor's lair has one Safe Zone**, after the last gauntlet rare and before the boss. Camping works there, but the stone keeps only 30%, so the rares can't be farmed safely.
 
 The campfire flickers through its hand-drawn frames in random order, never showing the same frame twice in a row, and casts a warm glow that pulses with it. The screen is silent on purpose. Planned: the character sitting in front of the fire.
 
@@ -104,7 +114,7 @@ When the player reaches the Exit, a pause modal will ask if the player wants to 
 
 ### Zone Miniboss
 
-A **rare-rarity** monster that waits at the Exit of a normal zone's route. Picked uniformly from the zone's `monsterPool` and promoted to rare with 3 random modifiers (see Monster Modifier Pool). Drops better loot than mobs — see drop table. Respawns every time the player reaches the Exit again, including after the zone is complete (so completed zones remain meaningful for loot farming).
+A **rare-rarity** monster that waits at the Exit of a normal zone's route, sometimes with one normal monster from the pool beside it (the zone's companion chance). The zone is complete only when the whole group is dead. Each kill is credited as it happens, and the companion's kill doesn't take the miniboss's 100% tier away. Picked uniformly from the zone's `monsterPool` and promoted to rare with 3 random modifiers (see Monster Modifier Pool). Drops better loot than mobs — see drop table. Respawns every time the player reaches the Exit again, including after the zone is complete (so completed zones remain meaningful for loot farming).
 
 After a miniboss kill the combat scene shows an inline "Zone Complete" panel where the enemy was: **continue farming** (a new route is rolled and the player starts again at its entrance) or **retreat** (standard exit-zone flow with the loot picker).
 
@@ -116,7 +126,7 @@ A distinct, more powerful enemy that gates progression to the next act. Lives in
 2. After the last gauntlet fight, the **act boss** spawns with its own [Boss Cinematic](#boss-cinematic).
 3. Player kills the act boss → the act is complete; next act unlocks.
 
-**No camps and no Incenso Etéreo inside a boss node.** Boss node = commitment. The `consumeEtherealIncense` mutation is rejected while the player is in a `kind: "boss"` node (same UI treatment as during an active boss fight — button greyed out).
+**One Safe Zone**, between the last gauntlet rare and the boss (see Safe Zone). Boss node = commitment: there is no other rest, and no way out of it with the whole bag except the boss kill.
 
 **Retreat between gauntlet fights** is allowed (the usual retreat button stays enabled in exploration phase) — bag retention is the standard 30% (combat tier). Re-entering the boss node restarts the gauntlet **from fight 1**; no checkpoint per rare killed.
 
@@ -241,22 +251,22 @@ Independent of the equipment drop roll, every monster kill rolls a **20% chance 
 
 ### Bag retention tiers
 
-On exit, the share of the bag the player can keep depends on which **combat phase** the exit was triggered in. Camps are the only path to 100% outside a boss kill:
+On exit, the share of the bag the player can keep depends on which **combat phase** the exit was triggered in. A Teleport Stone at a Safe Zone is the only path to 100% outside a miniboss or boss kill:
 
-| Trigger                                       | Phase               | Bag retention                |
-| --------------------------------------------- | ------------------- | ---------------------------- |
-| Boss kill                                     | n/a                 | 100% (free pick)             |
-| Camp (baked or via Incenso Etéreo) → Retornar | Acampamento         | 100% (free pick)             |
-| Retreat manual                                | Exploração          | 30% (player picks which 30%) |
-| Retreat manual                                | Combate             | 30% (player picks which 30%) |
-| Teleport Stone                                | mirrors phase above | 100% / 30% per phase         |
-| Death                                         | n/a                 | 0% (full wipe)               |
+| Trigger                                      | Phase               | Bag retention                |
+| -------------------------------------------- | ------------------- | ---------------------------- |
+| Miniboss or boss kill                        | Acampamento         | 100% (free pick)             |
+| Teleport Stone at a Safe Zone (not the lair) | Exploração          | 100% (free pick)             |
+| Retreat manual                               | Exploração          | 30% (player picks which 30%) |
+| Retreat manual                               | Combate             | 30% (player picks which 30%) |
+| Teleport Stone elsewhere                     | mirrors phase above | 100% / 30% per phase         |
+| Death                                        | n/a                 | 0% (full wipe)               |
 
-The **30% cap** (`floor(bag.length × 0.30)`, minimum 1 when bag has ≥1 item) is the punishment for unplanned exits: the player retains agency over _which_ items survive, but loses the rest. The camp tier is the rewarded path — it's also the only spot where "Seguir em frente" preserves zone progress (any other exit ends the run).
+The **30% cap** (`floor(bag.length × 0.30)`, minimum 1 when bag has ≥1 item) is the punishment for unplanned exits: the player retains agency over _which_ items survive, but loses the rest.
 
 ### Inventory overflow and exit-modal flow
 
-On exit from a zone (Retreat / Teleport Stone / Camp Retornar — death-respawn does NOT count, that's a wipe), the **exit modal** appears with every staged item.
+On exit from a zone (Retreat / Teleport Stone — death-respawn does NOT count, that's a wipe), the **exit modal** appears with every staged item.
 
 - **Default state**: all items marked "keep".
 - **Player toggles** individual cards to mark "discard".
@@ -316,11 +326,40 @@ Combat is automatic and **status-machine driven**: both sides have stats, attack
 - The defending side mitigates with its **armor / evasion / barrier / resistances** before the hit lands. Whatever remains is subtracted from life (and barrier, where applicable).
 - Life leech, regen, on-hit, on-kill effects fire per their own triggers as part of the same machine.
 
+### Groups
+
+A fight is against a **group**: one or more enemies standing in line, left to right.
+
+- Every living enemy attacks on its own attack bar, with its full stats.
+- The player's attack hits one enemy: the chosen **target**, or the first living one in the line when none is chosen or the chosen one is dead. Changing target doesn't reset the player's attack bar.
+- Each death credits its own XP and drops. The fight ends when the whole group is dead.
+
+### Skills and mana
+
+The basic attack is automatic, free, and hits one enemy. **Skills come from the equipped weapon** ([ADR 0011](docs/adr/0011-weapon-skills-and-spell-damage.md)): whoever holds it has its skills, at the character's level. Dual-wielding uses the main hand's.
+
+| Weapon            | Skill                             | What it does                                                                                |
+| ----------------- | --------------------------------- | ------------------------------------------------------------------------------------------- |
+| Sword, greatsword | Dança de Lâminas                  | five cuts (45% → 58% of the weapon each) spread over the living enemies, all on a lone one  |
+| Axe, 2H axe       | Ceifada                           | 180% → 230%; what is left after a kill carries to the next enemy                            |
+| Mace              | Abalo                             | area, 110% → 140%; pushes attack bars back by 0.6 of a swing (the enemy shows as staggered) |
+| Dagger            | Execução                          | 160% → 210%, always crits; a kill gives the mana back and resets the cooldown               |
+| Bow               | Chuva de Flechas                  | area, 160% → 205%                                                                           |
+| Wand, staff       | Chuva de Fogo, Nevasca, Relâmpago | one area spell per element, with separate cooldowns                                         |
+
+The ranges run from level 1 to the cap. **An area skill's number is what a lone enemy takes; against two or more each takes 2/3 of it**, however many there are. Skills use the same target as the basic attack. Life and mana on hit count once per cast; leech counts per hit.
+
+**Spells** have their own damage: `(spell base + gear flat × effectiveness) × (1 + Σincreased)`. The base is 10 at level 1 and grows 3.3% per level; the area spells use 2.2× the base and 150% effectiveness, and gear can add levels to the spells of one element. The caster's basic attack, **Dardo Arcano**, uses 1× and 100%. Its damage is **arcane: it has no element**, so no elemental resistance reduces it. In the code it is physical (armor reduces it, `+% physical` raises it), and player-facing text says arcane.
+
+**Mana** pays for skills. Base pool: Warrior 60 (+1 per level), Rogue 80 (+1.5), Mage 120 (+2), plus gear. It regenerates 2.5% of the pool per second, in fights and while walking. Costs are 20 (attack skills) or 25 (spells) at level 1, +2% per level; every cooldown is 8 s. Mana is full on zone entry and after a level-up, lives only on the client, and a page reload refills it.
+
+Skills are cast by hand (click or keys 1–3) or by the **Auto** check on each one, which recasts it whenever it is ready and affordable during a fight. The check is kept in the browser.
+
 ### Damage formula (per hit)
 
 A hit is computed in this order:
 
-1. **Flat damage** — roll a random integer in `[min, max]` per damage type. Sources: the swinging weapon's `physicalDamage` + flat-to-attacks mods from gear (rings, gloves, amulet — never belt). For caster weapons: per-element flat-to-spells from the weapon itself (no other source rolls flat-to-spells).
+1. **Flat damage** — roll a random integer in `[min, max]` per damage type. Sources: the swinging weapon's `physicalDamage` + flat-to-attacks mods from gear (rings, gloves, amulet — never belt). For casters: the spell's own base plus per-element flat-to-spells from the weapon (see Skills and mana).
 2. **Increased pool** — sum all `+X% increased` modifiers in the same category, apply once: `base × (1 + Σincreased/100)`. Categories: physical, per-element, "damage" (universal), attack damage / spell damage, attack speed, cast speed, crit chance.
 3. **More multipliers** — cascade multiplicatively, no pooling: `base × moreA × moreB × ...`. Reserved for skills today; no items roll `more` modifiers yet.
 4. **Crit roll** — `random() × 100 < critChance`. On hit: damage × `(1 + critMultiplier/100)`. Crit chance is capped at 100% **and** clamped to 5% minimum (no zero-crit characters). Crit multiplier has no cap.
@@ -383,7 +422,7 @@ Leech does not refill barrier — it is life-only (and the parallel rule for man
 
 ### Tick order
 
-The **player acts first** on each tick. Within a tick: player's hit resolves → effects trigger → enemy's hit resolves. This gives the player a slight advantage equivalent to one free swing per combat and keeps simulations deterministic.
+The **player acts first** on each tick. Within a tick: player's hit resolves → effects trigger → each living enemy's hit resolves, left to right. An enemy killed by the player's hit doesn't attack that tick. This gives the player a slight advantage equivalent to one free swing per combat and keeps simulations deterministic.
 
 ### Stat caps
 
@@ -404,7 +443,7 @@ Mobs use the same rarity ladder as items, with reduced reach:
 
 ### Between-zone state
 
-HP **persists across zones**. Leaving a zone at low HP means re-entering at low HP — there is no automatic full-heal between fights. Recovery options:
+Entering a zone restores life and barrier to full (`enterZone`). Between fights inside the zone there is no automatic heal. Recovery options:
 
 - **Passive HP regen** ticks out of combat in real time, governed by the same regen stats used in combat. The map is "on the clock" — standing still in the map view actually heals.
 - **Consumables** can be used freely from the status card on the map.
@@ -439,7 +478,7 @@ This naturally produces the PoE "self-sustaining gear" behaviour: a helmet that 
 
 ### Active player input
 
-Combat is otherwise automatic, but the player has **three active controls today**: using a **life potion**, using a **teleport stone**, and using an **incenso etéreo**.
+Combat is otherwise automatic, but the player has active controls: **choosing the target**, **casting skills** (see Skills and mana), a **life potion**, a **teleport stone**, and, at a Safe Zone, an **Acampamento**.
 
 - **Life Potion**: heals **20% of maximum HP**. Cap 10 carried. Obtained from the city vendor (10 rubys) or as a 20% monster drop (see Loot Pipeline → Potion drops). Potion button lives on the bottom-right of the combat view (next to the health globe) and on the map's status card.
 
@@ -447,18 +486,13 @@ Combat is otherwise automatic, but the player has **three active controls today*
   - **City destination**: short travel time (3s) and grants the standard heal + potion refill on arrival.
   - **Other nodes**: full travel time (~12s) and no heal — pure transport.
   - Respects `isNodeAccessible` — locked nodes (upstream zone not completed) are rejected even if previously visited.
-  - **Bag retention follows the player's current phase** (see Loot Pipeline → Bag retention tiers): camp = 100%, exploração = 30%, combate = 30%. Stone is convenience: it skips the "retreat → map → consumable button" flow, lands the player at the chosen destination directly, and applies the heal/refill if that destination is the city.
+  - **Bag retention follows the player's current phase** (see Loot Pipeline → Bag retention tiers): the Zone Complete panel and a Safe Zone outside the lair = 100%, anywhere else = 30%. At a Safe Zone the exit itself spends the stone (`exitZone` with `withStone`), so the 100% is never granted without it. Stone is convenience: it skips the "retreat → map → consumable button" flow, lands the player at the chosen destination directly, and applies the heal/refill if that destination is the city.
   - Lore: a "memory keeper" — it can only take the player to places whose echo it already carries.
   - Uncapped. Vendor-only, 40 rubys.
 
-- **Incenso Etéreo**: consumable that opens a camp at the player's chosen moment: a campfire appears under the player on the Zone Path. Used during **exploração**, the next spawn doesn't occur and the camp screen opens with the same two options as a baked camp (Retornar com 100% / Seguir em frente). May be **activated during combate** and is then **queued** — it doesn't interrupt the current fight; immediately after the current enemy is resolved, the camp screen opens. Activation may also occur mid-ambush; the current mob completes, the remaining mobs in the ambush pack do NOT spawn, the camp takes over. **Does NOT activate during a boss fight** (boss = full commitment).
-  - Uncapped. **Drop only — never sold by vendors.** ~2-3% chance from any monster kill (independent roll, like potions). Lives on the character row as a counter (`char.etherealIncense: number`) until used.
-  - Camp screen uses the same structure as baked camps with different flavor text (e.g., "A fumaça arcana se dissipa pelos ares.", "O ar pesado e os sons perturbantes se reduzem à música do ambiente.").
-  - HUD button is the 4th active control in combat; greyed out during boss fight, **inside any `kind: "boss"` node (gauntlet included)**, and while a camp is already open.
+- **Acampamento** (camping kit, `campKits`): spent at a Safe Zone to restore life, mana and barrier. Cap 3. Sold in the city for 60 rubys; never drops.
 
 The travel consumable is tracked on the character row as `teleportStones`. The wind crystal counter was retired in this consolidation; if any legacy data has it, treat as zero.
-
-Future skills will plug in as additional active controls; these three are the only ones in the MVP.
 
 ---
 
@@ -474,8 +508,9 @@ Future skills will plug in as additional active controls; these three are the on
 
 ## Classes
 
-In the MVP, classes differ along two axes only:
+Classes differ along three axes:
 
+- **Mana pool** — the Mage has the largest, the Warrior the smallest (see Skills and mana).
 - **Starting attribute distribution** — each class has its own baseline (Warrior favors Strength, Rogue favors Dexterity, Mage favors Intelligence). Lives in `src/game/classes/data.ts`.
 - **Starting equipment** — each class enters Act 1 with one class-flavored weapon, plus class-specific extras (normal rarity, lowest tier). Lives in `src/game/items/starter-gear.ts`; only new characters receive it (existing characters are never back-filled):
   - **Warrior** → Sword
@@ -485,20 +520,6 @@ In the MVP, classes differ along two axes only:
 The current classes are **Warrior**, **Rogue**, **Mage**.
 
 Any class may equip any weapon — class identity comes from a **unique class mechanic**, not from equipment restrictions. The weapon determines the damage **baseline**; the class mechanic determines **how** that damage behaves.
-
-### Elemental Attunement (Mage)
-
-The Mage's class mechanic. A selector with three elements — **Fire**, **Cold**, **Lightning** — always exactly one active. Void is reserved for a future unlock.
-
-**Conversion.** 100% of the weapon's base damage (the physical "Spell Damage" on a wand/staff) is converted to damage of the selected element. A wand showing `Spell Damage: 8–16` with Fire selected deals `8–16 Fire Damage` — zero physical remains. The converted damage is mitigated by the target's elemental resistance, not by armor.
-
-**Level bonus.** The Mage gains flat bonus damage of the selected element that scales with character level, interpolated linearly from **+3 min / +5 max at level 1** to **+100 min / +200 max at the level cap (100)** and rounded: `bonus(L) = round(atLevel1 + (atCap − atLevel1) × (L − 1) / 99)`, i.e. ~0.98 min / ~1.97 max per level. At level 30 with Fire selected, the Mage adds `+31 min / +62 max Fire Damage` on top of the weapon's converted base; at level 50, `+51 / +102`. The front-loaded level-1 value (it was `+1 / +2` under the old flat `+1 / +2 per level`) lifts the level-1 Mage into the same damage ballpark as the Warrior and Rogue, while the cap value is unchanged. Anchors live in `ATTUNEMENT_LEVEL_BONUS` (`src/game/classes/attunement.ts`). This compensates for spell weapons not rolling local damage mods (attack weapons inflate their header via local flat/% physical; the Mage's level bonus fills that gap).
-
-**Switching.** The player may switch elements **during combat** with a **5-second cooldown** between switches. No cooldown on the first selection. The cooldown creates a tactical cost — the Mage can adapt to monster resistances mid-fight, but not reactively per-swing.
-
-**Persistence.** The selected element is stored on the character row (`selectedElement: "fire" | "cold" | "lightning"`). Survives logout, refresh, and zone transitions. Default on character creation: **Fire**.
-
-**UI.** Three element buttons on the combat HUD. The active element glows; inactive elements are dimmed. During cooldown, all buttons are locked with a visual cooldown indicator.
 
 ### Future class mechanics (planned, not designed)
 
@@ -510,9 +531,9 @@ These will follow the same pattern: a unique mechanic per class, unlocked at cha
 ### Deep class identity — layered roadmap
 
 1. MVP combat works for all classes
-2. **Class mechanics** are added (Elemental Attunement for Mage — current step)
-3. **Passive tree** is added (shared system, class branches into it)
-4. **Active skills** per class are added on top of the passive tree
+2. **Active skills** come from the weapon (done)
+3. **Class mechanics** are added
+4. **Passive tree** is added (shared system, class branches into it)
 
 ---
 
@@ -522,11 +543,11 @@ The three core attributes — **Strength**, **Dexterity**, **Intelligence** — 
 
 ### What each point gives
 
-| Attribute        | Effect per point                                         | Notes                                                                                                                                                                                                                                                                |
-| ---------------- | -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Strength**     | `+1% Melee Damage Increased` and `+5 Maximum Life`       | Two effects from one stat — STR is the warrior identity (damage AND survivability). Mage with low STR still gets a small life floor; rogue with mid STR sits between the two.                                                                                        |
-| **Dexterity**    | `+2 Accuracy Rating` and `+1% Evasion Increased`         | Multiplicative on flat evasion sources, so DEX only converts into real evasion if the player is wearing leather pieces or has flat evasion mods rolled. A mage with 100 DEX and zero leather gear gets the accuracy but no evasion (matches how INT works for silk). |
-| **Intelligence** | `+1% Barrier Increased` per point (= +10% per 10 points) | Multiplicative on flat barrier sources. Mana scaling is planned for INT in a future iteration but **mage-only** — for now INT is the defensive scaler of the caster.                                                                                                 |
+| Attribute        | Effect per point                                                                  | Notes                                                                                                                                                                                                                                                                |
+| ---------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Strength**     | `+1% Melee Damage Increased` (not the bow, which is ranged) and `+5 Maximum Life` | Two effects from one stat — STR is the warrior identity (damage AND survivability). Mage with low STR still gets a small life floor; rogue with mid STR sits between the two.                                                                                        |
+| **Dexterity**    | `+2 Accuracy Rating` and `+1% Evasion Increased`                                  | Multiplicative on flat evasion sources, so DEX only converts into real evasion if the player is wearing leather pieces or has flat evasion mods rolled. A mage with 100 DEX and zero leather gear gets the accuracy but no evasion (matches how INT works for silk). |
+| **Intelligence** | `+1% Barrier Increased` per point (= +10% per 10 points)                          | Multiplicative on flat barrier sources. Mana scaling is planned for INT in a future iteration but **mage-only** — for now INT is the defensive scaler of the caster.                                                                                                 |
 
 The multiplicative attributes (STR's melee%, DEX's evasion%, INT's barrier%) all funnel into the existing increased / global-defense pipelines — they don't bypass caps and they don't stack their own special multiplier. Same math as a gear roll, just sourced from the attribute instead of an explicit mod.
 
@@ -575,8 +596,9 @@ Promotions chain: a Normal can promote to Magic, then that result can promote to
 | -------------- | -------- | --- |
 | Life Potion    | 10 Rubys | 10  |
 | Teleport Stone | 40 Rubys | —   |
+| Acampamento    | 60 Rubys | 3   |
 
-Potions are capped because they're the active heal control — supply matters for combat balance. Teleport Stone is uncapped (player can stockpile arbitrarily many); its gameplay weight comes from the ruby cost, not from rationing. **Incenso Etéreo is not sold** — it drops from monsters only (see Active player input → Incenso Etéreo).
+Potions are capped because they're the active heal control — supply matters for combat balance. Teleport Stone is uncapped (player can stockpile arbitrarily many); its gameplay weight comes from the ruby cost, not from rationing.
 
 The catalog data lives in `src/game/vendor/products.ts`; adding a product means registering an id + price + emoji + (optionally) cap there. `vendor.vendorBuy` (`src/server/trpc/routers/vendor.ts`) reads the metadata and walks one code path for all products.
 
@@ -675,7 +697,7 @@ Magic monsters keep the affix-based naming above ("Goblin Furioso da Velocidade"
 
 ### Magic mob spawn rate
 
-10% of mid-zone spawns are magic; the rest are normal. The Exit spawn (miniboss) is always rare regardless. Mobs that are part of an **ambush event** override the 10% baseline with the ambush's own magic rate (the zone's `ambushes.magicChance`, rolled by `rollAmbushRarity` — see Encounter Schedule).
+10% of regular spawns are magic, each enemy of a pair rolling its own; the rest are normal. The Exit miniboss is always rare, and its companion normal. Monsters of an **ambush** roll the ambush's own magic chance instead (`rollAmbushRarity` — see Encounter Schedule).
 
 ---
 
@@ -716,7 +738,7 @@ scaleFactor(L) = 1.06 ^ (L - 1)
 
 - **HP**, **physical damage** (min/max), **elemental damage** (min/max), and **XP reward** are each multiplied by `scaleFactor(instanceLevel)`. So a Goblin defined as `{hp: 30, physicalDamage: {min: 12, max: 18}, xpReward: 5}` at instance level 50 effectively has ~522 HP, ~209–313 physical damage per swing, and rewards ~87 XP. At instance level 100, the factor is `1.06^99 ≈ 320`: ~9 603 HP, ~3 841–5 762 damage, ~1 600 XP.
 - **Attack speed** does **not** scale — it's a "feel" stat that anchors each monster's archetype (slow brute vs. fast assassin). A level-100 Goblin still swings 1.2 times/sec.
-- **Defenses** (armor, evasion, resistances) stay at the template baseline (zero for all normal mobs today). Rare/miniboss modifiers layer on top of the scaled base.
+- **Defenses** stay at the template baseline: no armor or evasion, and each monster declares its own resistances and weaknesses (e.g. the Zumbi takes 30% more fire, the Lich resists half the cold), which is what makes the choice of element matter. Rare/miniboss modifiers layer on top of the scaled base.
 
 The scaler runs at spawn time on the client (combat sim reads the scaled stats) and at kill time on the server (XP credit, drop ilvl). The client passes the spawn level to the server in `recordKill` so both agree on the effective stats. The server only trusts that claim inside the band a spawn can actually roll: the zone's level ± 1 (floor 1), or the character's level ± 1 where the node has no level, and a claim outside it is clamped. A boss kill always counts at the boss's own level and as `unique`, and only inside the boss node that hosts it; any other monster claimed as `unique` is refused. Per-monster identity (tank, swarmer, caster) is expressed by the **shape of the level-1 baseline** (high HP / low damage / slow AS for a tank, low HP / high damage / fast AS for a glass cannon), not by per-monster scaling curves. A single `g = 1.06` keeps every monster's curve predictable.
 
@@ -954,15 +976,16 @@ Grouped under `allAttackWeapons` for `applicableTo` purposes.
 
 `staff`, `wand`.
 
-The tooltip header shows **Spell Damage** (the weapon's base min–max range) and **Critical Strike Chance**. "Spell Damage" is a **path label**, not a damage type — the underlying damage is physical, converted to elemental by class mechanics (see Elemental Attunement) or dealt as physical if no conversion applies. The label distinguishes caster weapons from attack weapons visually and conceptually: `+% Spell Damage` mods scale this header. Cast Speed is **not shown** on the tooltip — it uses a fixed base of `1.00` for all caster weapons with no local mods to modify it (the per-template `attackSpeed` field is ignored on the spell path). Global `+% Cast Speed` mods from gear multiply this hidden base.
+Caster weapons have **no base damage**: they amplify spells. The tooltip header shows **Spell Power** (wand 100%, staff 160% of the spell's base), **Casts per Second** (wand 1.15, staff 1.00) and **Critical Strike Chance**. Any class holding one casts with it. Global `+% Cast Speed` from gear multiplies the base.
 
-**Staff base damage = 2.0 × wand base damage at every tier** (T1..T21). On the attack side, 2H melee follows a `~2.3× 1H` rule (greatsword vs sword, twoHandedAxe vs axe) — the +0.3× over a clean 2.0× compensates for `physicalDamageFlat` (max +100) compressing the practical ratio toward dual-wield parity at endgame. AS stays slow on 2H weapons (greatsword 1.1, twoHandedAxe 1.05) — the archetype is heavy slow hits, not faster swings. Other staff stats are independent: attack speed 1.2, crit 6.0, implicit `+% Spell Damage` 75-125% — they don't scale by the 2× rule. The doubling compounds through the spell damage implicit's multiplicative scaling, so the staff edge widens at high tiers but stays bounded.
+The staff hits harder; the wand casts faster and takes a tome. On the attack side: crit base is dagger 8%, sword and greatsword 6%, the rest 5%; the axe is slower and heavier than the sword, and the mace slowest and heaviest of the one-handers.
 
 Caster weapons never roll local attack mods (no physical flat, no attack-flat elemental, no attack speed, no melee-only).
 
 What they **do** roll exclusively:
 
 - **Flat spell damage** — `+X Cold Damage to Spells`, `+X Fire Damage to Spells`, etc. This is the caster equivalent of attack flat damage and rolls **only** on staff and wand.
+- **Spell levels** — `+X to Level of Fire / Cold / Lightning Spells`, suffix, staff and wand only.
 - **Cast speed** (global) — also rolls on jewelry and gloves; the asymmetry with attack speed (which never rolls on attack weapons) is intentional, because caster weapons have no local cast-speed analogue.
 
 Both archetypes share: global elemental damage %, global crit multi, global crit chance, attributes, resistances. Caster weapons additionally share spell damage %.

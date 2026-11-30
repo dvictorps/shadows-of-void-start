@@ -16,6 +16,7 @@ export const CLEARED_VISIT = {
 	campThresholdsMs: null,
 	zoneBudgetMs: null,
 	inCamp: false,
+	atSafeZone: false,
 	lastCampIndex: null,
 	gauntletKills: 0,
 } as const;
@@ -52,7 +53,8 @@ export interface CampState {
 	currentLocation: string;
 	zoneStartedAt: number | null;
 	campThresholdsMs: number[] | null;
-	inCamp: boolean;
+	atSafeZone: boolean;
+	gauntletKills: number;
 	lastCampIndex: number | null;
 }
 
@@ -63,15 +65,18 @@ export function resolveCampEntry(
 ): Decision<{ alreadyInCamp: boolean }> {
 	if (state.zoneStartedAt === null)
 		return { ok: false, error: SERVER_ERRORS.notInZone };
-	if (findNode(ACT_1, state.currentLocation)?.kind === "boss") {
-		return { ok: false, error: SERVER_ERRORS.noCampsInBoss };
+	const { bossNode } = findNode(ACT_1, state.currentLocation) ?? {};
+	if (bossNode) {
+		return state.gauntletKills >= bossNode.gauntlet.fights
+			? { ok: true, alreadyInCamp: state.atSafeZone }
+			: { ok: false, error: SERVER_ERRORS.campNotReached };
 	}
 	const thresholds = state.campThresholdsMs ?? [];
 	const threshold = thresholds[thresholdIndex];
 	if (threshold === undefined) {
 		return { ok: false, error: "Invalid camp threshold" };
 	}
-	if (state.inCamp) return { ok: true, alreadyInCamp: true };
+	if (state.atSafeZone) return { ok: true, alreadyInCamp: true };
 	if (state.lastCampIndex !== null && thresholdIndex <= state.lastCampIndex) {
 		return { ok: false, error: SERVER_ERRORS.campAlreadyUsed };
 	}
@@ -157,4 +162,16 @@ export function resolveTeleport(
 		startedAt: now,
 		arrivesAt: now + teleportStoneTravelSeconds(destinationId) * 1000,
 	};
+}
+
+export function stoneKeepsAll(state: {
+	atSafeZone: boolean;
+	currentLocation: string;
+	teleportStones: number;
+}): boolean {
+	return (
+		state.atSafeZone &&
+		state.teleportStones > 0 &&
+		findNode(ACT_1, state.currentLocation)?.kind === "combat"
+	);
 }

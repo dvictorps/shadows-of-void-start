@@ -70,7 +70,7 @@ setInterval(
 - outside a zone visit → `notInZone`;
 - a rare or the boss before the route's budget (`characters.zoneBudgetMs`, rolled by the server per visit; the boss node's warmup) could have elapsed since the visit started or since the last miniboss / boss kill → `killNotReached`;
 - a gauntlet rare past the node's N fights, or the boss before them (`characters.gauntletKills`, reset by the boss kill) → `killNotReached`;
-- regular kills past `floor(explored / shortest spawn gap) + every ambush pack at full size + 1` → `killNotReached`.
+- regular kills past `(floor(explored / shortest spawn gap) + 1) × largest regular group + every ambush at full size` → `killNotReached`.
 
 The `setInterval` above now earns a handful of kills per visit, then refusals. Tests: `kill-pace.test.ts`, `combat.integration.test.ts` (spam ceiling, early miniboss, full lair cycle). The same change fixed an honest-client hole: "continue" after a boss kill used to respawn the boss alone (`useCombatLoop`), so the boss-kill leaderboard could be farmed without the gauntlet.
 
@@ -137,7 +137,7 @@ Per-tab consequences when N tabs overlap:
 - `recordKill` is credited N times per real kill cycle (each tab spawns its own enemy locally and reports a kill when its local fight ends) → **XP rate is N×**, drop rolls are N×, potion drops are N×, incense drops are N×.
 - `enterZone` is last-writer-wins on `currentZoneSession`. Second tab's call rotates the session id, so the first tab's drops keep writing to a session id that's no longer tied to the character. The bag is effectively orphaned in the `items` table (still owned by the character via `authUserId`, but invisible to `zoneBag` query which keys on `currentZoneSession`).
 - `syncHp` races — last-writer-wins every 10s. HP becomes incoherent: a healthy tab can resurrect a "dead" tab's character mid-tick.
-- `usePotion` / `useEtherealIncense` — server clamps the count at 0 correctly, but optimistic local counts diverge per tab. The user sees ghosts.
+- `consumePotion` / `spendCampKit` — server clamps the count at 0 correctly, but optimistic local counts diverge per tab. The user sees ghosts.
 
 Severity changes with the leaderboard. **Today (pre-ranking)**: bounded to weird bugs for a single character, no cross-player effect — same posture as the other threats above. **The day ranking ships**: any leaderboard entry built on multi-tab gameplay is fraudulent _by construction_ — even **without intent**. A casual player who leaves the game open on phone + desktop is double-billing. Ranks become unsignal.
 

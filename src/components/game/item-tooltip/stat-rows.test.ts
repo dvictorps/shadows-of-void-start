@@ -66,14 +66,15 @@ describe("attackWeaponRows", () => {
 });
 
 describe("spellWeaponRows", () => {
-	it("shows spell damage and base crit, unflagged; nothing for other items", () => {
+	it("shows spell power, cast speed and base crit, unflagged; nothing for other items", () => {
 		expect(
 			spellWeaponRows({
 				...wand(),
-				baseStats: { minDamage: 2, maxDamage: 6, criticalChance: 7 },
+				baseStats: { criticalChance: 7 },
 			}),
 		).toEqual([
-			{ label: m.tooltip_spell_damage(), value: "2-6", modified: false },
+			{ label: m.tooltip_spell_power(), value: "100%", modified: false },
+			{ label: m.tooltip_casts_per_second(), value: "1.15", modified: false },
 			{
 				label: m.tooltip_critical_strike_chance(),
 				value: "7.0%",

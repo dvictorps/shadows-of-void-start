@@ -195,13 +195,13 @@ describe("ItemTooltip — attack weapon", () => {
 });
 
 describe("ItemTooltip — spell weapon", () => {
-	it("shows spell damage and base crit, never the attack lines", () => {
+	it("shows spell power and base crit, never the attack lines", () => {
 		const w = wand();
 		show({
 			...w,
-			baseStats: { minDamage: 2, maxDamage: 6, criticalChance: 7 },
+			baseStats: { criticalChance: 7 },
 		});
-		expect(value(m.tooltip_spell_damage()).textContent).toBe("2-6");
+		expect(value(m.tooltip_spell_power()).textContent).toBe("100%");
 		expect(value(m.tooltip_critical_strike_chance()).textContent).toBe("7.0%");
 		expect(screen.queryByText(m.tooltip_physical_damage())).toBeNull();
 		expect(screen.queryByText(m.tooltip_attacks_per_second())).toBeNull();

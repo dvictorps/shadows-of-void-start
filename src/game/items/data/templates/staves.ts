@@ -10,9 +10,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 1,
 		requirements: { level: 1, int: 12 },
 		baseStats: {
-			minDamage: 6,
-			maxDamage: 18,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -34,9 +31,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 4,
 		requirements: { level: 4, int: 14 },
 		baseStats: {
-			minDamage: 12,
-			maxDamage: 22,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -58,9 +52,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 7,
 		requirements: { level: 7, int: 18 },
 		baseStats: {
-			minDamage: 12,
-			maxDamage: 28,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -82,9 +73,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 10,
 		requirements: { level: 10, int: 22 },
 		baseStats: {
-			minDamage: 18,
-			maxDamage: 38,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -106,9 +94,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 14,
 		requirements: { level: 14, int: 28 },
 		baseStats: {
-			minDamage: 24,
-			maxDamage: 52,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -130,9 +115,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 24,
 		requirements: { level: 24, int: 52 },
 		baseStats: {
-			minDamage: 42,
-			maxDamage: 100,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -154,9 +136,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 28,
 		requirements: { level: 28, int: 58 },
 		baseStats: {
-			minDamage: 48,
-			maxDamage: 112,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -178,9 +157,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 32,
 		requirements: { level: 32, int: 66 },
 		baseStats: {
-			minDamage: 54,
-			maxDamage: 124,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -202,9 +178,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 36,
 		requirements: { level: 36, int: 72 },
 		baseStats: {
-			minDamage: 60,
-			maxDamage: 136,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -226,9 +199,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 40,
 		requirements: { level: 40, int: 80 },
 		baseStats: {
-			minDamage: 66,
-			maxDamage: 152,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -250,9 +220,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 44,
 		requirements: { level: 44, int: 86 },
 		baseStats: {
-			minDamage: 72,
-			maxDamage: 164,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -274,9 +241,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 48,
 		requirements: { level: 48, int: 94 },
 		baseStats: {
-			minDamage: 80,
-			maxDamage: 180,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -298,9 +262,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 52,
 		requirements: { level: 52, int: 100 },
 		baseStats: {
-			minDamage: 86,
-			maxDamage: 194,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -322,9 +283,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 56,
 		requirements: { level: 56, int: 108 },
 		baseStats: {
-			minDamage: 94,
-			maxDamage: 210,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -346,9 +304,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 60,
 		requirements: { level: 60, int: 114 },
 		baseStats: {
-			minDamage: 100,
-			maxDamage: 224,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -370,9 +325,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 64,
 		requirements: { level: 64, int: 122 },
 		baseStats: {
-			minDamage: 106,
-			maxDamage: 236,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -394,9 +346,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 68,
 		requirements: { level: 68, int: 128 },
 		baseStats: {
-			minDamage: 112,
-			maxDamage: 250,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -418,9 +367,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 72,
 		requirements: { level: 72, int: 136 },
 		baseStats: {
-			minDamage: 120,
-			maxDamage: 264,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -442,9 +388,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 76,
 		requirements: { level: 76, int: 142 },
 		baseStats: {
-			minDamage: 126,
-			maxDamage: 280,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -466,9 +409,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 80,
 		requirements: { level: 80, int: 150 },
 		baseStats: {
-			minDamage: 132,
-			maxDamage: 292,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [
@@ -490,9 +430,6 @@ export const STAFF_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 83,
 		requirements: { level: 83, int: 155 },
 		baseStats: {
-			minDamage: 138,
-			maxDamage: 304,
-			attackSpeed: 1.2,
 			criticalChance: 6,
 		},
 		implicits: [

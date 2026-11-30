@@ -156,7 +156,6 @@ describe("rollAmbushSchedule", () => {
 		ambushes: {
 			fractions: [0.3, 0.75],
 			packSize: { min: 3, max: 5 },
-			gapWithinPackMs: 800,
 			magicChance: 0.5,
 		},
 	};

@@ -2,27 +2,10 @@ import { m } from "#/paraglide/messages";
 
 import { fillPercent } from "./fill-percent";
 
-export type XpBarSize = "hud" | "md";
-
-const SIZE = {
-	hud: { label: "text-[10px]", track: "h-3" },
-	md: { label: "text-sm", track: "h-2" },
-} as const satisfies Record<XpBarSize, { label: string; track: string }>;
-
-export function XpBar({
-	xp,
-	xpNeeded,
-	size,
-}: {
-	xp: number;
-	xpNeeded: number;
-	size: XpBarSize;
-}) {
+export function XpBar({ xp, xpNeeded }: { xp: number; xpNeeded: number }) {
 	return (
 		<div className="flex-1 space-y-1">
-			<div
-				className={`uppercase tracking-wider text-yellow-300/80 ${SIZE[size].label}`}
-			>
+			<div className="text-sm uppercase tracking-wider text-yellow-300/80">
 				{m.status_xp_label({ current: xp, needed: xpNeeded })}
 			</div>
 			<div
@@ -31,7 +14,7 @@ export function XpBar({
 				aria-valuenow={xp}
 				aria-valuemin={0}
 				aria-valuemax={xpNeeded}
-				className={`w-full overflow-hidden rounded-full bg-white/10 ${SIZE[size].track}`}
+				className="h-2 w-full overflow-hidden rounded-full bg-white/10"
 			>
 				<div
 					className="h-full bg-yellow-300 transition-[width] duration-200"

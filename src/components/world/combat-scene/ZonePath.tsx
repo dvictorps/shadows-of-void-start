@@ -6,7 +6,6 @@ import { hashStringToUnit, seededRng } from "#/lib/rng";
 import { m } from "#/paraglide/messages";
 
 import {
-	cellIndexAt,
 	type PathCell,
 	type PathLayout,
 	pointAt,
@@ -43,7 +42,6 @@ type ZonePathProps = {
 	routeSeed: number;
 	nextStopIndex: number;
 	elapsedMs: number;
-	incenseCampsMs: readonly number[];
 };
 
 export type ZonePathState = Omit<ZonePathProps, "route"> & {
@@ -63,12 +61,7 @@ function clusterOffset(index: number, size: number) {
 	};
 }
 
-function markersByCell(
-	layout: PathLayout,
-	route: ZoneRoute,
-	nextStopIndex: number,
-	incenseCampsMs: readonly number[],
-) {
+function markersByCell(route: ZoneRoute, nextStopIndex: number) {
 	const cells = new Map<number, Marker[]>();
 	const add = (cell: number, marker: Marker) => {
 		const members = cells.get(cell);
@@ -84,20 +77,15 @@ function markersByCell(
 			});
 		}
 		if (stop.kind === "encounter" && index >= nextStopIndex) {
-			add(stop.tile, {
-				key: `stop-${index}`,
-				kind: "enemy",
-				monsterId: stop.monsterId,
-				color: findMonster(stop.monsterId)?.pathColor ?? UNKNOWN_MONSTER_COLOR,
-			});
+			stop.monsters.forEach((monsterId, member) =>
+				add(stop.tile, {
+					key: `stop-${index}-${member}`,
+					kind: "enemy",
+					monsterId,
+					color: findMonster(monsterId)?.pathColor ?? UNKNOWN_MONSTER_COLOR,
+				}),
+			);
 		}
-	});
-	incenseCampsMs.forEach((atMs, index) => {
-		add(cellIndexAt(layout, atMs / route.budgetMs), {
-			key: `incense-${index}`,
-			kind: "camp",
-			used: true,
-		});
 	});
 	return cells;
 }
@@ -174,7 +162,6 @@ export default function ZonePath({
 	routeSeed,
 	nextStopIndex,
 	elapsedMs,
-	incenseCampsMs,
 }: ZonePathProps) {
 	const { budgetMs, tiles } = route;
 	const layout = useMemo(
@@ -184,18 +171,17 @@ export default function ZonePath({
 	const road = useMemo(() => <PathRoad layout={layout} />, [layout]);
 	const markers = useMemo(
 		() =>
-			[...markersByCell(layout, route, nextStopIndex, incenseCampsMs)].flatMap(
-				([cellIndex, members]) =>
-					members.map((marker, i) => (
-						<PathMarker
-							key={marker.key}
-							marker={marker}
-							cell={layout.cells[cellIndex]}
-							offset={clusterOffset(i, members.length)}
-						/>
-					)),
+			[...markersByCell(route, nextStopIndex)].flatMap(([cellIndex, members]) =>
+				members.map((marker, i) => (
+					<PathMarker
+						key={marker.key}
+						marker={marker}
+						cell={layout.cells[cellIndex]}
+						offset={clusterOffset(i, members.length)}
+					/>
+				)),
 			),
-		[layout, route, nextStopIndex, incenseCampsMs],
+		[layout, route, nextStopIndex],
 	);
 	const player = pointAt(layout, elapsedMs / budgetMs);
 	const viewBox = [

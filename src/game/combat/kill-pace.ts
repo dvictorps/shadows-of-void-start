@@ -8,6 +8,8 @@ import type { ZoneContext } from "../world/zone-context";
 
 export const KILL_PACE_GRACE_MS = 1000;
 
+const PAIR_SIZE = 2;
+
 export interface KillPaceState {
 	zoneStartedAt: number | null;
 	zoneBudgetMs: number | null;
@@ -23,7 +25,9 @@ export function maxPacedKills(
 	const ambushKills = plan.ambushes
 		? plan.ambushes.fractions.length * plan.ambushes.packSize.max
 		: 0;
-	return Math.floor(exploredMs / minGapMs) + ambushKills + 1;
+	const encounters = Math.floor(exploredMs / minGapMs) + 1;
+	const largestGroup = plan.pairChance ? PAIR_SIZE : 1;
+	return encounters * largestGroup + ambushKills;
 }
 
 const NOT_REACHED = { ok: false, error: SERVER_ERRORS.killNotReached } as const;

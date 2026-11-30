@@ -15,7 +15,7 @@ export default function EnemyHpBar({
 	const barrierPct = fillPercent(currentBarrier, maxBarrier);
 	const showBarrier = maxBarrier > 0;
 	return (
-		<div className="mb-4 flex w-full max-w-sm flex-col items-center gap-1">
+		<div className="flex w-full max-w-sm flex-col items-center gap-1">
 			<div className="relative h-3 w-full overflow-hidden rounded-full border border-white/40 bg-black">
 				<div
 					className="absolute inset-y-0 left-0 bg-gradient-to-r from-red-700 to-red-500 transition-[width] duration-150"

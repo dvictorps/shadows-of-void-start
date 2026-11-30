@@ -143,6 +143,43 @@ describe("zone bag", () => {
 		expect(await inventoryOf(hero.characterId)).toHaveLength(3);
 	});
 
+	it("keeps the whole bag when a stone pays for the exit at a Safe Zone", async () => {
+		const account = await createAccount();
+		const hero = await createPlayableCharacter(account);
+		await enterZone(account, hero);
+		const bag = await stageBag(hero.characterId, 10);
+		const keepIds = bag.map((e) => e.bagId);
+		await patchCharacter(hero.characterId, { teleportStones: 1 });
+		const leave = () =>
+			account.caller.items.exitZone({ ...hero, keepIds, withStone: true });
+		await expectServerError(leave(), SERVER_ERRORS.notAtSafeZone);
+
+		await patchCharacter(hero.characterId, { atSafeZone: true });
+		expect(await leave()).toMatchObject({ kept: 10 });
+		const row = await readCharacter(hero.characterId);
+		expect(row.teleportStones).toBe(0);
+		expect(row.travelDestination).toBe("city");
+		expect(row.atSafeZone).toBe(false);
+	});
+
+	it("keeps only 30% walking out of a Safe Zone", async () => {
+		const account = await createAccount();
+		const hero = await createPlayableCharacter(account);
+		await enterZone(account, hero);
+		const bag = await stageBag(hero.characterId, 10);
+		await patchCharacter(hero.characterId, { atSafeZone: true });
+		const ids = bag.map((e) => e.bagId);
+		await expect(
+			account.caller.items.exitZone({ ...hero, keepIds: ids }),
+		).rejects.toThrow("Phase cap exceeded");
+		expect(
+			await account.caller.items.exitZone({
+				...hero,
+				keepIds: ids.slice(0, 3),
+			}),
+		).toMatchObject({ kept: 3, discarded: 7 });
+	});
+
 	it("wipes the bag on death and on re-entry", async () => {
 		const account = await createAccount();
 		const hero = await createPlayableCharacter(account);

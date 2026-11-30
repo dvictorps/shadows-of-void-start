@@ -11,9 +11,9 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		requirements: { level: 1, dex: 10 },
 		baseStats: {
 			minDamage: 3,
-			maxDamage: 8,
+			maxDamage: 9,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -34,9 +34,9 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		requirements: { level: 4, dex: 14 },
 		baseStats: {
 			minDamage: 4,
-			maxDamage: 10,
+			maxDamage: 11,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -56,10 +56,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 7,
 		requirements: { level: 7, dex: 18 },
 		baseStats: {
-			minDamage: 5,
-			maxDamage: 13,
+			minDamage: 6,
+			maxDamage: 14,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -79,10 +79,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 10,
 		requirements: { level: 10, dex: 22 },
 		baseStats: {
-			minDamage: 7,
-			maxDamage: 18,
+			minDamage: 8,
+			maxDamage: 20,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -102,10 +102,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 14,
 		requirements: { level: 14, dex: 28 },
 		baseStats: {
-			minDamage: 10,
-			maxDamage: 24,
+			minDamage: 11,
+			maxDamage: 26,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -125,10 +125,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 24,
 		requirements: { level: 24, dex: 44 },
 		baseStats: {
-			minDamage: 20,
-			maxDamage: 44,
+			minDamage: 22,
+			maxDamage: 48,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -148,10 +148,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 28,
 		requirements: { level: 28, dex: 50 },
 		baseStats: {
-			minDamage: 23,
-			maxDamage: 50,
+			minDamage: 25,
+			maxDamage: 55,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -171,10 +171,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 32,
 		requirements: { level: 32, dex: 58 },
 		baseStats: {
-			minDamage: 26,
-			maxDamage: 56,
+			minDamage: 29,
+			maxDamage: 62,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -194,10 +194,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 36,
 		requirements: { level: 36, dex: 64 },
 		baseStats: {
-			minDamage: 29,
-			maxDamage: 62,
+			minDamage: 32,
+			maxDamage: 68,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -217,10 +217,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 40,
 		requirements: { level: 40, dex: 70 },
 		baseStats: {
-			minDamage: 32,
-			maxDamage: 68,
+			minDamage: 35,
+			maxDamage: 75,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -240,10 +240,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 44,
 		requirements: { level: 44, dex: 78 },
 		baseStats: {
-			minDamage: 35,
-			maxDamage: 75,
+			minDamage: 39,
+			maxDamage: 83,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -263,10 +263,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 48,
 		requirements: { level: 48, dex: 84 },
 		baseStats: {
-			minDamage: 38,
-			maxDamage: 82,
+			minDamage: 42,
+			maxDamage: 90,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -286,10 +286,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 52,
 		requirements: { level: 52, dex: 90 },
 		baseStats: {
-			minDamage: 42,
-			maxDamage: 90,
+			minDamage: 46,
+			maxDamage: 99,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -309,10 +309,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 56,
 		requirements: { level: 56, dex: 98 },
 		baseStats: {
-			minDamage: 45,
-			maxDamage: 96,
+			minDamage: 50,
+			maxDamage: 106,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -332,10 +332,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 60,
 		requirements: { level: 60, dex: 104 },
 		baseStats: {
-			minDamage: 48,
-			maxDamage: 102,
+			minDamage: 53,
+			maxDamage: 112,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -355,10 +355,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 64,
 		requirements: { level: 64, dex: 110 },
 		baseStats: {
-			minDamage: 51,
-			maxDamage: 108,
+			minDamage: 56,
+			maxDamage: 119,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -378,10 +378,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 68,
 		requirements: { level: 68, dex: 118 },
 		baseStats: {
-			minDamage: 54,
-			maxDamage: 115,
+			minDamage: 59,
+			maxDamage: 127,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -401,10 +401,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 72,
 		requirements: { level: 72, dex: 124 },
 		baseStats: {
-			minDamage: 57,
-			maxDamage: 122,
+			minDamage: 63,
+			maxDamage: 134,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -424,10 +424,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 76,
 		requirements: { level: 76, dex: 130 },
 		baseStats: {
-			minDamage: 60,
-			maxDamage: 128,
+			minDamage: 66,
+			maxDamage: 141,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -447,10 +447,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 80,
 		requirements: { level: 80, dex: 138 },
 		baseStats: {
-			minDamage: 63,
-			maxDamage: 134,
+			minDamage: 69,
+			maxDamage: 147,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{
@@ -470,10 +470,10 @@ export const DAGGER_TEMPLATES: EquipmentTemplate[] = [
 		dropLevel: 83,
 		requirements: { level: 83, dex: 142 },
 		baseStats: {
-			minDamage: 66,
-			maxDamage: 140,
+			minDamage: 73,
+			maxDamage: 154,
 			attackSpeed: 1.7,
-			criticalChance: 6.5,
+			criticalChance: 8,
 		},
 		implicits: [
 			{

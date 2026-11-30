@@ -15,7 +15,7 @@ const rustySword: GeneratedItem = {
 		minDamage: 4,
 		maxDamage: 9,
 		attackSpeed: 1.5,
-		criticalChance: 5,
+		criticalChance: 6,
 	},
 	implicits: [],
 	explicits: [],
@@ -23,7 +23,7 @@ const rustySword: GeneratedItem = {
 		physicalDamage: { min: 4, max: 9 },
 		elementalDamage: [],
 		attackSpeed: 1.5,
-		criticalChance: 5,
+		criticalChance: 6,
 	},
 };
 
@@ -40,7 +40,7 @@ const rustyDagger: GeneratedItem = {
 		minDamage: 5,
 		maxDamage: 8,
 		attackSpeed: 1.7,
-		criticalChance: 6.5,
+		criticalChance: 8,
 	},
 	implicits: [],
 	explicits: [],
@@ -48,7 +48,7 @@ const rustyDagger: GeneratedItem = {
 		physicalDamage: { min: 5, max: 8 },
 		elementalDamage: [],
 		attackSpeed: 1.7,
-		criticalChance: 6.5,
+		criticalChance: 8,
 	},
 };
 
@@ -63,15 +63,12 @@ const crackedWand: GeneratedItem = {
 	itemLevel: 1,
 	icon: "/assets/sprites/armas/caster/varinha.png",
 	baseStats: {
-		minDamage: 4,
-		maxDamage: 8,
-		attackSpeed: 1.4,
 		criticalChance: 7,
 	},
 	implicits: [],
 	explicits: [],
 	computedStats: {
-		physicalDamage: { min: 4, max: 8 },
+		physicalDamage: { min: 0, max: 0 },
 		elementalDamage: [],
 		attackSpeed: 1.4,
 		criticalChance: 7,

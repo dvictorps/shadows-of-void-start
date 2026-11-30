@@ -2,10 +2,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { SQLiteUpdateSetSource } from "drizzle-orm/sqlite-core";
 import { z } from "zod";
 
-import {
-	ELEMENT_SWITCH_COOLDOWN_MS,
-	POTION_REFILL_FLOOR,
-} from "#/game/combat/constants";
+import { POTION_REFILL_FLOOR } from "#/game/combat/constants";
 import { resolveKillPace } from "#/game/combat/kill-pace";
 import { resolvePotionUse } from "#/game/combat/potion";
 import {
@@ -18,8 +15,6 @@ import { withoutIds } from "#/game/items/equip-resolution";
 import { MONSTER_RARITIES } from "#/game/monsters/types";
 import { applyDeathXpPenalty } from "#/game/progression/levels";
 import { computeStatCache } from "#/game/stats/cache";
-import { SELECTABLE_ELEMENTS } from "#/game/stats/types";
-import { ACT_1, findNode } from "#/game/world";
 import {
 	resolveCampEntry,
 	resolveTeleport,
@@ -125,7 +120,6 @@ export const combatRouter = router({
 				xpGained: outcome.xpGained,
 				levelsGained: outcome.levelsGained,
 				potionDropped: outcome.potionDropped,
-				incenseDropped: outcome.incenseDropped,
 				newMaxLife: outcome.newMaxLife,
 				newMaxBarrier: outcome.newMaxBarrier,
 				character: patch,
@@ -162,30 +156,24 @@ export const combatRouter = router({
 			return { hpCurrent: result.hpCurrent, potions: updated.potions };
 		}),
 
-	consumeEtherealIncense: characterSessionProcedure.mutation(
-		async ({ ctx }) => {
-			const { character } = ctx;
-			if (character.etherealIncense <= 0) fail(SERVER_ERRORS.noIncense);
-			if (findNode(ACT_1, character.currentLocation)?.kind === "boss") {
-				fail(SERVER_ERRORS.incenseInBoss);
-			}
-			const [updated] = await ctx.db
-				.update(characters)
-				.set({ etherealIncense: sql`${characters.etherealIncense} - 1` })
-				.where(and(byId(character), gt(characters.etherealIncense, 0)))
-				.returning({ etherealIncense: characters.etherealIncense });
-			if (!updated) fail(SERVER_ERRORS.noIncense);
-			return { etherealIncense: updated.etherealIncense };
-		},
-	),
-
-	enterCampViaIncense: characterSessionProcedure.mutation(async ({ ctx }) => {
-		if (ctx.character.zoneStartedAt === null) fail(SERVER_ERRORS.notInZone);
-		await ctx.db
+	spendCampKit: characterSessionProcedure.mutation(async ({ ctx }) => {
+		const { character } = ctx;
+		if (!character.atSafeZone) fail(SERVER_ERRORS.notAtSafeZone);
+		const [updated] = await ctx.db
 			.update(characters)
-			.set({ inCamp: true })
-			.where(byId(ctx.character));
-		return { inCamp: true };
+			.set({
+				campKits: sql`${characters.campKits} - 1`,
+				hpCurrent: character.cachedMaxLife,
+				barrierCurrent: character.cachedMaxBarrier,
+			})
+			.where(and(byId(character), gt(characters.campKits, 0)))
+			.returning({ campKits: characters.campKits });
+		if (!updated) fail(SERVER_ERRORS.noCampKits);
+		return {
+			campKits: updated.campKits,
+			hpCurrent: character.cachedMaxLife,
+			barrierCurrent: character.cachedMaxBarrier,
+		};
 	}),
 
 	syncHp: characterSessionProcedure
@@ -313,20 +301,23 @@ export const combatRouter = router({
 			if (!decision.alreadyInCamp) {
 				await ctx.db
 					.update(characters)
-					.set({ inCamp: true, lastCampIndex: input.thresholdIndex })
+					.set({
+						atSafeZone: true,
+						lastCampIndex: input.thresholdIndex,
+					})
 					.where(byId(character));
 			}
-			return { inCamp: true };
+			return { atSafeZone: true };
 		}),
 
 	exitCamp: characterSessionProcedure.mutation(async ({ ctx }) => {
-		if (ctx.character.inCamp) {
+		if (ctx.character.inCamp || ctx.character.atSafeZone) {
 			await ctx.db
 				.update(characters)
-				.set({ inCamp: false })
+				.set({ inCamp: false, atSafeZone: false })
 				.where(byId(ctx.character));
 		}
-		return { inCamp: false };
+		return { inCamp: false, atSafeZone: false };
 	}),
 
 	startTravel: characterSessionProcedure
@@ -413,29 +404,5 @@ export const combatRouter = router({
 					potions: refilledPotions(character.potions),
 				}),
 			};
-		}),
-
-	switchElement: characterSessionProcedure
-		.input(z.object({ element: z.enum(SELECTABLE_ELEMENTS) }))
-		.mutation(async ({ ctx, input }) => {
-			const { character } = ctx;
-			if (character.classId !== "mage") fail(SERVER_ERRORS.onlyMagesSwitch);
-			const unchanged = {
-				selectedElement: input.element,
-				lastElementSwitchAt: character.lastElementSwitchAt,
-			};
-			if (input.element === character.selectedElement) return unchanged;
-			const now = Date.now();
-			if (
-				character.lastElementSwitchAt !== null &&
-				now - character.lastElementSwitchAt < ELEMENT_SWITCH_COOLDOWN_MS
-			) {
-				fail(SERVER_ERRORS.elementSwitchCooldown);
-			}
-			await ctx.db
-				.update(characters)
-				.set({ selectedElement: input.element, lastElementSwitchAt: now })
-				.where(byId(character));
-			return { selectedElement: input.element, lastElementSwitchAt: now };
 		}),
 });

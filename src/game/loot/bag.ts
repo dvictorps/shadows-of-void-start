@@ -13,12 +13,12 @@ export type BagExitDecision =
 export function resolveBagExit(params: {
 	bagIds: readonly string[];
 	keepIds: readonly string[];
-	inCamp: boolean;
+	keepsAll: boolean;
 	inventoryUsed: number;
 }): BagExitDecision {
 	const requested = new Set(params.keepIds);
 	const keep = params.bagIds.filter((id) => requested.has(id));
-	const phase = params.inCamp ? "camp" : "combat";
+	const phase = params.keepsAll ? "camp" : "combat";
 	const cap = computeBagKeepCap(params.bagIds.length, phase);
 	if (phase !== "camp" && keep.length > cap) {
 		return {

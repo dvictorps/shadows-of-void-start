@@ -1,14 +1,13 @@
-import { defaultRng, pickRandom, type Rng } from "../../lib/rng";
+import { chance, defaultRng, pickRandom, type Rng } from "../../lib/rng";
 import type { MonsterId } from "../monsters";
 import {
-	type AmbushSchedule,
 	rollAmbushSchedule,
 	rollSpawnGapMs,
 	type ZoneEncounterPlan,
 } from "./encounter-schedule";
 
 type StopBody =
-	| { kind: "encounter"; monsterId: MonsterId; pack: number | null }
+	| { kind: "encounter"; monsters: readonly MonsterId[]; ambush: boolean }
 	| { kind: "camp"; campIndex: number }
 	| { kind: "exit" };
 
@@ -37,64 +36,43 @@ interface RouteInput {
 	monsterPool: readonly MonsterId[];
 }
 
-function rollPack(
-	ambush: AmbushSchedule,
-	pack: number,
-	gapMs: number,
-	input: RouteInput,
-	rng: Rng,
-): Encounter[] {
-	const members: Encounter[] = [];
-	for (let i = 0; i < ambush.packSize; i++) {
-		const atMs = ambush.thresholdMs + i * gapMs;
-		const monsterId = pickRandom(input.monsterPool, rng);
-		if (atMs >= input.budgetMs || monsterId === undefined) break;
-		members.push({ kind: "encounter", atMs, monsterId, pack });
-	}
-	return members;
+function rollMembers(input: RouteInput, size: number, rng: Rng): MonsterId[] {
+	return Array.from({ length: size }, () =>
+		pickRandom(input.monsterPool, rng),
+	).filter((id) => id !== undefined);
 }
 
 function rollEncounters(input: RouteInput, rng: Rng): Encounter[] {
 	const { plan, budgetMs, monsterPool } = input;
+	if (monsterPool.length === 0) return [];
 	const ambushes = rollAmbushSchedule(plan, budgetMs, rng);
-	const packGapMs = plan.ambushes?.gapWithinPackMs ?? 0;
 	const encounters: Encounter[] = [];
+	const add = (atMs: number, size: number, ambush: boolean) => {
+		if (atMs >= budgetMs) return;
+		encounters.push({
+			kind: "encounter",
+			atMs,
+			monsters: rollMembers(input, size, rng),
+			ambush,
+		});
+	};
 	let nextAtMs = rollSpawnGapMs(plan, rng);
 	let ambushIndex = 0;
 	while (nextAtMs < budgetMs) {
 		const ambush = ambushes[ambushIndex];
 		if (ambush && ambush.thresholdMs <= nextAtMs) {
-			const members = rollPack(ambush, ambushIndex, packGapMs, input, rng);
-			encounters.push(...members);
+			add(ambush.thresholdMs, ambush.packSize, true);
 			ambushIndex += 1;
-			const last = members.at(-1)?.atMs ?? ambush.thresholdMs;
-			nextAtMs = Math.max(nextAtMs, last + rollSpawnGapMs(plan, rng));
+			nextAtMs = Math.max(
+				nextAtMs,
+				ambush.thresholdMs + rollSpawnGapMs(plan, rng),
+			);
 			continue;
 		}
-		const monsterId = pickRandom(monsterPool, rng);
-		if (monsterId === undefined) break;
-		encounters.push({
-			kind: "encounter",
-			atMs: nextAtMs,
-			monsterId,
-			pack: null,
-		});
+		add(nextAtMs, chance(plan.pairChance ?? 0, rng) ? 2 : 1, false);
 		nextAtMs += rollSpawnGapMs(plan, rng);
 	}
 	return encounters;
-}
-
-function campAfterPacks(atMs: number, encounters: readonly Encounter[]) {
-	const inside = encounters.find(
-		(e, i) =>
-			e.pack !== null &&
-			e.atMs < atMs &&
-			encounters[i + 1]?.pack === e.pack &&
-			encounters[i + 1].atMs >= atMs,
-	);
-	if (!inside) return atMs;
-	const last = encounters.findLast((e) => e.pack === inside.pack);
-	return (last?.atMs ?? atMs) + 1;
 }
 
 function placeOnTiles(raw: readonly RawStop[], budgetMs: number) {
@@ -104,11 +82,10 @@ function placeOnTiles(raw: readonly RawStop[], budgetMs: number) {
 	const placed: RouteStop[] = [];
 	let prev: RouteStop | null = null;
 	for (const stop of raw.toSorted((a, b) => a.atMs - b.atMs)) {
-		const ownTile = stop.kind === "camp" || prev?.kind === "camp";
 		const tile = Math.max(
 			1,
 			Math.ceil(stop.atMs / tileMs + 0.5),
-			(prev?.tile ?? 0) + (ownTile ? 1 : 0),
+			(prev?.tile ?? 0) + 1,
 		);
 		if (tile >= tiles - 1) break;
 		prev = { ...stop, tile, atMs: entryMs(tile) };
@@ -133,7 +110,7 @@ export function rollZoneRoute(
 				? [
 						{
 							kind: "camp" as const,
-							atMs: campAfterPacks(thresholdMs, encounters),
+							atMs: thresholdMs,
 							campIndex,
 						},
 					]
